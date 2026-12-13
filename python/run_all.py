@@ -77,17 +77,21 @@ def main() -> None:
     # FAEST v3 Lemma 4.6: stated sufficient condition ell' <= 4,096 bits (511 B whole witness at d = 9 since 8*511 + 8 = 4,096).
     # Proof's general factor is 1 + (ell' - 1)^5 / 2^64; error-doubling crossover (factor <= 2) is
     # ell' - 1 <= 7,131 -> ell' <= 7,132 bits -> max 890 B witness at d = 9 (since 8*W + 8 <= 7,132 -> W <= 890).
-    assert 7131 ** 5 <= (1 << 64) < 7132 ** 5
+    act_spec = next(spec for spec in MOLE_PROTOCOLS if spec.name == "VOLE-ACT spend_request")
+    d_act = act_spec.qs_degree
+    s4_stated_ell_max = 4096
+    s4_stated_wit_max_d9 = (s4_stated_ell_max - (d_act - 1)) // 8
     s4_doubling_ell_max = 7132
-    s4_doubling_wit_max_d9 = (s4_doubling_ell_max - (9 - 1)) // 8
-    act_wit_bytes = 847
-    act_ell_prime = act_wit_bytes * 8 + (9 - 1)
+    s4_doubling_wit_max_d9 = (s4_doubling_ell_max - (d_act - 1)) // 8
+    act_wit_bytes = act_spec.witness_bytes
+    act_ell_prime = act_wit_bytes * 8 + (d_act - 1)
     act_factor = 1.0 + ((act_ell_prime - 1) ** 5) / float(1 << 64)
-    mayo2_hard_act_wit = 847 + (230 - 119) - 14
-    assert (4096 - (9 - 1)) // 8 == 511
+    mayo2_hard_act_wit = act_wit_bytes + (230 - act_spec.uov_preimage_bytes) - 14
+    assert (s4_doubling_ell_max - 1) ** 5 <= (1 << 64) < s4_doubling_ell_max ** 5
+    assert s4_stated_wit_max_d9 == 511
     assert s4_doubling_wit_max_d9 == 890
-    assert (890 * 8 + 7) ** 5 <= (1 << 64) < (891 * 8 + 7) ** 5
-    assert act_ell_prime == 6784 and act_ell_prime > 4096 and act_ell_prime <= s4_doubling_ell_max
+    assert (s4_doubling_wit_max_d9 * 8 + d_act - 2) ** 5 <= (1 << 64) < ((s4_doubling_wit_max_d9 + 1) * 8 + d_act - 2) ** 5
+    assert act_ell_prime == 6784 and act_ell_prime > s4_stated_ell_max and act_ell_prime <= s4_doubling_ell_max
     assert s4_doubling_wit_max_d9 - act_wit_bytes == 43
     assert abs(act_factor - 1.77837587) < 1e-6
     assert mayo2_hard_act_wit == 944 and mayo2_hard_act_wit > s4_doubling_wit_max_d9

@@ -2,6 +2,17 @@
 
 This repository audits Cloudflare Research's `vole-mole` (`87af6871`), `vole-mole-rs` (`21bf0670`), and the December 2026 MOLE drafts (`df3f48e8`). It ships compiled implementations, malicious-prover adversarial suites, and interleaved paired benchmarks across C++23, native Rust, and Node.js V8 WebAssembly (`wasm32-unknown-unknown`, scalar and `+simd128`). A zero-dependency Python model checks wire sizes, BAVC clustering, and Schur-Macaulay estimates, while pure-stdlib Lean 4 proves quadratic polar alternation, UOV oil-space isotropy, MAYO diagonal cancellation, the Witt bound, selector soundness, carry-lookahead addition, syntactic degree bounds, and wire-byte conservation.
 
+## GitHub PR Previews
+
+These fork branches render live GitHub diff previews against the pinned upstream commits without opening upstream PRs and match the patch files in this repository bit-for-bit.
+
+| Target Repository | Pinned Base | Fork Branch | GitHub PR Preview | Matching Patch |
+|---|---|---|---|---|
+| `Moderation-of-unLinkable-Endorsements/vole-mole-rs` | `21bf0670` | [`grittygrease/vole-mole-rs@mole-v2-full`](https://github.com/grittygrease/vole-mole-rs/tree/mole-v2-full) | [Compare 34 files](https://github.com/Moderation-of-unLinkable-Endorsements/vole-mole-rs/compare/21bf06705c68421987b7180bbfcd6e8ddb9d69bb...grittygrease:vole-mole-rs:mole-v2-full) | `rust_patch/vole_mole_rs_full.patch` |
+| `cloudflareresearch/vole-mole` | `87af6871` | [`grittygrease/vole-mole@mole-gadgets-cipherpow`](https://github.com/grittygrease/vole-mole/tree/mole-gadgets-cipherpow) | [Compare 13 files](https://github.com/cloudflareresearch/vole-mole/compare/87af6871f49d29f9613ee893485c50566ca7d620...grittygrease:vole-mole:mole-gadgets-cipherpow) | `cpp_patch/vole_mole_gadgets_cipherpow.patch` |
+
+## Implemented Stack
+
 In `rust_patch/`, the proved v2 stack (`mole-v2-fast`, `mole-v2-compact`, `mole-v2-ultra`, plus `em128mole10`) retains FAEST v3's proved 32-byte One-Tree BAVC leaves and adds four zero-new-assumption improvements on top of Rivain Configuration 2 CipherPoW, degree-nine gadgets, `ov-Ip+2`/`ov-Ip+4`, and Beullens key compression:
 1. **Zero-wire-change arithmetic and constant-time `wasm32 +simd128`:** 3-mul Karatsuba $\mathbb{F}_{2^{128}}$ arithmetic, lazy per-row UOV reduction (`60x` fewer reductions), SIMD prover `eval_row_tops` with constant-time `Combination::combine_ct` (zero secret-dependent table lookups), and a register-only `wasm32 +simd128` `u8x16_swizzle` GF(256) backend.
 2. **Shared-seed `AnchorSet` for `VOLE-IHAT`:** Factors out one shared $(P_1, P_2)$ across all $N$ anchors (`AnchorSet::from_shared_seed_p3s`), producing byte-for-byte identical proofs while shrinking expanded map payload `6.31x` at $N = 64$ (`19.62 MiB` to `3.11 MiB`) and `6.74x` at $N = 256$ (`78.45 MiB` to `11.64 MiB`).
