@@ -46,6 +46,7 @@ All timings, sizes, and payloads below are ceiled outward; speedups and percenta
 
 ```sh
 # 1. Pure-Rust 13-matrix adversarial tests + native paired bench + compiled V8 WASM audit & bench
+#    (requires Rust, `rustup target add wasm32-unknown-unknown`, and Node.js)
 python3 rust_patch/build_and_test_rust_wasm.py --work-dir /tmp/vole_mole_rs_v2_repro --rounds 3 --iters 10 --warmup 2
 
 # 2. C++23 5-variant paired Apple Silicon bench (128f + 128s) + all 60 upstream tests + 4 adversarial suites

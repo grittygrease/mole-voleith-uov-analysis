@@ -1,19 +1,25 @@
 diff --git a/include/vole_mole/act.hpp b/include/vole_mole/act.hpp
-index 4038967..4992118 100644
+index 4038967..d06b04b 100644
 --- a/include/vole_mole/act.hpp
 +++ b/include/vole_mole/act.hpp
-@@ -24,9 +24,15 @@ constexpr size_t CREDIT_BYTES = sizeof(Credits);
- constexpr size_t NF_BYTES = 24;            // nullifier length
- constexpr size_t CTX_BYTES = 16;           // issuance context length
- constexpr size_t COMMITMENT_BYTES = 32;    // commitment length
+@@ -21,12 +21,18 @@ using Credits = uint64_t;
+ constexpr size_t CREDIT_BYTES = sizeof(Credits);
+ 
+ // Protocol messages.
+-constexpr size_t NF_BYTES = 24;            // nullifier length
+-constexpr size_t CTX_BYTES = 16;           // issuance context length
+-constexpr size_t COMMITMENT_BYTES = 32;    // commitment length
 -constexpr size_t ISSUE_PROOF_BYTES = 7000; // issuance proof length
++constexpr size_t NF_BYTES = 24;         // nullifier length
++constexpr size_t CTX_BYTES = 16;        // issuance context length
++constexpr size_t COMMITMENT_BYTES = 32; // commitment length
 +#ifdef VOLE_MOLE_EM128S
-+constexpr size_t ISSUE_PROOF_BYTES = 5336;  // issuance proof length (FAEST-EM-128s)
++constexpr size_t ISSUE_PROOF_BYTES = 5336; // issuance proof length (FAEST-EM-128s)
  constexpr size_t ISSUE_REQUEST_BYTES = COMMITMENT_BYTES + ISSUE_PROOF_BYTES;
 -constexpr size_t SPEND_PROOF_BYTES = 17319; // spend proof length
 +constexpr size_t SPEND_PROOF_BYTES = 11859; // spend proof length (FAEST-EM-128s)
 +#else
-+constexpr size_t ISSUE_PROOF_BYTES = 7000;  // issuance proof length (FAEST-EM-128f)
++constexpr size_t ISSUE_PROOF_BYTES = 7000; // issuance proof length (FAEST-EM-128f)
 +constexpr size_t ISSUE_REQUEST_BYTES = COMMITMENT_BYTES + ISSUE_PROOF_BYTES;
 +constexpr size_t SPEND_PROOF_BYTES = 17081; // spend proof length (FAEST-EM-128f)
 +#endif
@@ -21,7 +27,7 @@ index 4038967..4992118 100644
      NF_BYTES + CREDIT_BYTES + COMMITMENT_BYTES + SPEND_PROOF_BYTES;
  constexpr size_t SPEND_RESPONSE_BYTES = CREDIT_BYTES + uov::N;
 diff --git a/include/vole_mole/ihat.hpp b/include/vole_mole/ihat.hpp
-index 3183a9c..3a13550 100644
+index 3183a9c..be7ac06 100644
 --- a/include/vole_mole/ihat.hpp
 +++ b/include/vole_mole/ihat.hpp
 @@ -27,9 +27,15 @@ constexpr size_t MAX_ANCHORS = 64;
@@ -30,14 +36,14 @@ index 3183a9c..3a13550 100644
  constexpr size_t CHALLENGE_DIGEST_BYTES = 32; // challenge digest length
 -constexpr size_t ISSUE_PROOF_BYTES = 7272;    // issuance proof length
 +#ifdef VOLE_MOLE_EM128S
-+constexpr size_t ISSUE_PROOF_BYTES = 5512;          // issuance proof length (FAEST-EM-128s)
++constexpr size_t ISSUE_PROOF_BYTES = 5512; // issuance proof length (FAEST-EM-128s)
  constexpr size_t ISSUE_REQUEST_BYTES = uov::M + ISSUE_PROOF_BYTES;
 -constexpr size_t REDEEM_PROOF_BYTES = 8751; // redemption proof length
-+constexpr size_t REDEEM_PROOF_BYTES = 6392;         // redemption proof length (FAEST-EM-128s)
++constexpr size_t REDEEM_PROOF_BYTES = 6392; // redemption proof length (FAEST-EM-128s)
 +#else
-+constexpr size_t ISSUE_PROOF_BYTES = 7272;          // issuance proof length (FAEST-EM-128f)
++constexpr size_t ISSUE_PROOF_BYTES = 7272; // issuance proof length (FAEST-EM-128f)
 +constexpr size_t ISSUE_REQUEST_BYTES = uov::M + ISSUE_PROOF_BYTES;
-+constexpr size_t REDEEM_PROOF_BYTES = 8632;         // redemption proof length (FAEST-EM-128f)
++constexpr size_t REDEEM_PROOF_BYTES = 8632; // redemption proof length (FAEST-EM-128f)
 +#endif
  constexpr size_t REDEEM_REQUEST_BYTES = NF_BYTES + REDEEM_PROOF_BYTES;
  using Nullifier = std::array<uint8_t, NF_BYTES>;
@@ -48,12 +54,12 @@ index 3183a9c..3a13550 100644
  // Protocol messages for unbound tokens.
 -constexpr size_t UNBOUND_ISSUE_PROOF_BYTES = 6864; // issuance proof length
 +#ifdef VOLE_MOLE_EM128S
-+constexpr size_t UNBOUND_ISSUE_PROOF_BYTES = 5248;  // issuance proof length (FAEST-EM-128s)
++constexpr size_t UNBOUND_ISSUE_PROOF_BYTES = 5248; // issuance proof length (FAEST-EM-128s)
  constexpr size_t UNBOUND_ISSUE_REQUEST_BYTES = uov::M + UNBOUND_ISSUE_PROOF_BYTES;
 -constexpr size_t UNBOUND_REDEEM_PROOF_BYTES = 12423; // redemption proof length
 +constexpr size_t UNBOUND_REDEEM_PROOF_BYTES = 8768; // redemption proof length (FAEST-EM-128s)
 +#else
-+constexpr size_t UNBOUND_ISSUE_PROOF_BYTES = 6864;  // issuance proof length (FAEST-EM-128f)
++constexpr size_t UNBOUND_ISSUE_PROOF_BYTES = 6864; // issuance proof length (FAEST-EM-128f)
 +constexpr size_t UNBOUND_ISSUE_REQUEST_BYTES = uov::M + UNBOUND_ISSUE_PROOF_BYTES;
 +constexpr size_t UNBOUND_REDEEM_PROOF_BYTES = 12304; // redemption proof length (FAEST-EM-128f)
 +#endif
@@ -108,28 +114,33 @@ index cd3b90c..c034606 100644
  static_assert(IssueParams::CONSTS::CRT_LABEL_ROW_OFFSET == 0);
  static_assert(ISSUE_WIT_OFF_R == 0 && R_BYTES >= IssueParams::secpar_bytes);
 diff --git a/src/act/spend.hpp b/src/act/spend.hpp
-index 2be7ef9..4c9ab13 100644
+index 2be7ef9..996745a 100644
 --- a/src/act/spend.hpp
 +++ b/src/act/spend.hpp
-@@ -98,8 +98,9 @@ constexpr size_t SPEND_WIT_OFF_T_NEXT = SPEND_WIT_OFF_NF_NEXT + NF_BYTES;
+@@ -97,9 +97,10 @@ constexpr size_t SPEND_WIT_OFF_NF_NEXT = SPEND_WIT_OFF_C + COMMITMENT_BYTES;
+ constexpr size_t SPEND_WIT_OFF_T_NEXT = SPEND_WIT_OFF_NF_NEXT + NF_BYTES;
  constexpr size_t SPEND_WIT_OFF_R_NEXT = SPEND_WIT_OFF_T_NEXT + CREDIT_BYTES;
  constexpr size_t SPEND_WIT_OFF_S = SPEND_WIT_OFF_R_NEXT + R_BYTES;
- constexpr size_t SPEND_WIT_OFF_K1 = SPEND_WIT_OFF_S + uov::N;        // carries of t + x
+-constexpr size_t SPEND_WIT_OFF_K1 = SPEND_WIT_OFF_S + uov::N;        // carries of t + x
 -constexpr size_t SPEND_WIT_OFF_K2 = SPEND_WIT_OFF_K1 + CREDIT_BYTES; // carries of t' + d
 -constexpr size_t SPEND_WIT_OFF_COM_STATES = SPEND_WIT_OFF_K2 + CREDIT_BYTES;
++constexpr size_t SPEND_WIT_OFF_K1 = SPEND_WIT_OFF_S + uov::N; // carries of t + x
 +constexpr size_t CLA_CARRY_BYTES = 1; // 8 byte-boundary carries per 64-bit adder
 +constexpr size_t SPEND_WIT_OFF_K2 = SPEND_WIT_OFF_K1 + CLA_CARRY_BYTES; // carries of t' + d
 +constexpr size_t SPEND_WIT_OFF_COM_STATES = SPEND_WIT_OFF_K2 + CLA_CARRY_BYTES;
  constexpr size_t SPEND_WIT_OFF_TAG_STATES =
      SPEND_WIT_OFF_COM_STATES + keccak::detail::COMMITTED_STATES_BYTES;
  constexpr size_t SPEND_WIT_OFF_COM_NEXT_STATES =
-@@ -164,50 +165,61 @@ static_assert(keccak::detail::input_map_is_valid(SPEND_COM_NEXT_TO_WIT, SPEND_WI
+@@ -163,51 +164,62 @@ static_assert(keccak::detail::input_map_is_valid(SPEND_COM_NEXT_TO_WIT, SPEND_WI
+               "SPEND_COM_NEXT_TO_WIT is malformed");
  
  constexpr size_t SPEND_NUM_CONSTRAINTS =
-     SPEND_WITNESS_BITS                            // bit constraints
+-    SPEND_WITNESS_BITS                            // bit constraints
 -    + 2 * CREDIT_BITS                             // V3: carries of t + x and t' + d
-+    + 2 * (8 * CLA_CARRY_BYTES)                   // V3: 8 byte-boundary carries each for t + x and t' + d
-     + CREDIT_BITS + 1                             // V3: t + x = t' + d
+-    + CREDIT_BITS + 1                             // V3: t + x = t' + d
++    SPEND_WITNESS_BITS          // bit constraints
++    + 2 * (8 * CLA_CARRY_BYTES) // V3: 8 byte-boundary carries each for t + x and t' + d
++    + CREDIT_BITS + 1           // V3: t + x = t' + d
      + 3 * keccak::detail::NUM_SEGMENT_CONSTRAINTS // V1,V2: segments end in a committed state
      + 8 * COMMITMENT_BYTES                        // V1: Com() ends in c
      + 1                     // V1: Tag() ends in P(s) (random linear combination)
@@ -269,7 +280,7 @@ index 2be7ef9..4c9ab13 100644
  static_assert(SpendParams::CONSTS::CRT_LABEL_ROW_OFFSET == 0);
  static_assert(SPEND_WIT_OFF_R == 0 && R_BYTES >= SpendParams::secpar_bytes);
 diff --git a/src/ihat/circuit.hpp b/src/ihat/circuit.hpp
-index e70ab2e..9f15aa9 100644
+index e70ab2e..faa3d17 100644
 --- a/src/ihat/circuit.hpp
 +++ b/src/ihat/circuit.hpp
 @@ -27,6 +27,17 @@ namespace vole_mole::ihat::detail {
@@ -303,16 +314,16 @@ index e70ab2e..9f15aa9 100644
 -           P::use_grinding == EM128F::use_grinding && P::CONSTS::REUSE_CRT_WITNESS &&
 +    using EM128_BASE = faest::v3::faest_em_128_f;
 +#endif
-+    return std::is_same_v<typename P::bavc_t, EM128_BASE::bavc_t> && P::tau_v == EM128_BASE::tau_v &&
-+           P::delta_bits_v == EM128_BASE::delta_bits_v && P::vole_prg_v == EM128_BASE::vole_prg_v &&
-+           P::leaf_hash_v == EM128_BASE::leaf_hash_v &&
++    return std::is_same_v<typename P::bavc_t, EM128_BASE::bavc_t> &&
++           P::tau_v == EM128_BASE::tau_v && P::delta_bits_v == EM128_BASE::delta_bits_v &&
++           P::vole_prg_v == EM128_BASE::vole_prg_v && P::leaf_hash_v == EM128_BASE::leaf_hash_v &&
 +           P::use_crt_vole_masks == EM128_BASE::use_crt_vole_masks &&
 +           P::use_v3_hash_inputs == EM128_BASE::use_v3_hash_inputs &&
 +           P::use_grinding == EM128_BASE::use_grinding && P::CONSTS::REUSE_CRT_WITNESS &&
             P::CONSTS::CRT_LABEL_ROW_OFFSET == 0;
  }
  
-@@ -69,60 +81,70 @@ void qs_add_output_constraints(
+@@ -69,60 +81,71 @@ void qs_add_output_constraints(
  
  using AnchorSpan = std::span<const AnchorRef>;
  
@@ -347,8 +358,9 @@ index e70ab2e..9f15aa9 100644
 +template <typename QS> using Selector = std::array<vole_mole::detail::qs_bit<QS, 6>, MAX_ANCHORS>;
 +
 +template <typename QS, size_t d>
-+auto selector_expand_layer(const std::array<vole_mole::detail::qs_bit<QS, d>, (size_t{1} << d)>& prev,
-+                           const vole_mole::detail::qs_bit<QS, 1>& xk) {
++auto selector_expand_layer(
++    const std::array<vole_mole::detail::qs_bit<QS, d>, (size_t{1} << d)>& prev,
++    const vole_mole::detail::qs_bit<QS, 1>& xk) {
 +    using vole_mole::detail::qs_bit;
 +    using vole_mole::detail::qs_mul;
 +    constexpr size_t M = size_t{1} << d;
@@ -424,7 +436,7 @@ index e70ab2e..9f15aa9 100644
  }
  
  // Add the signature constraint: Q(s) equals the first M bytes of the Keccak output `out`, where
-@@ -142,19 +164,19 @@ void qs_add_signature_constraint(
+@@ -142,19 +165,19 @@ void qs_add_signature_constraint(
      using vole_mole::detail::qs_mul;
      using qs_1 = keccak::detail::qs_val<QS, 1>;
      using qs_2 = keccak::detail::qs_val<QS, 2>;
@@ -449,16 +461,19 @@ index e70ab2e..9f15aa9 100644
  
      qs_out lout(poly1(0), qs);
 diff --git a/src/voleith.hpp b/src/voleith.hpp
-index 511c04f..41a6198 100644
+index 511c04f..da38eb2 100644
 --- a/src/voleith.hpp
 +++ b/src/voleith.hpp
-@@ -51,6 +51,164 @@
+@@ -50,7 +50,186 @@
+ #ifndef VOLE_MOLE_VOLEITH_HPP
  #define VOLE_MOLE_VOLEITH_HPP
  
- #include "block.hpp"          // from faest-arch-opt
-+#include "aes.hpp"            // from faest-arch-opt
-+#include "hash.hpp"           // from faest-arch-opt
-+#include "vector_com.hpp"     // from faest-arch-opt
+-#include "block.hpp"          // from faest-arch-opt
++#include "aes.hpp"        // from faest-arch-opt
++#include "block.hpp"      // from faest-arch-opt
++#include "hash.hpp"       // from faest-arch-opt
++#include "vector_com.hpp" // from faest-arch-opt
++
 +#include <array>
 +#include <cstring>
 +#include <span>
@@ -471,7 +486,8 @@ index 511c04f..41a6198 100644
 +// - CipherPoW sets key-selector bits (k0[0] &= ~1, k1[0] |= 1; kappa = 127), sets plaintext
 +//   selector bit 1 on both branches (p0[4] |= 1, p1[4] |= 1; theta = 95, ell = 32 counter bits),
 +//   checks [c0 ^ c1]_{w-1} == 0 (w = base_w + 4: 11 zero bits on 128f, 10 on 128s), and hashes
-+//   BOTH ciphertexts (c0 || c1) into H1 -> 128.41 b classical Thm. 1 bound at d = 9, 0 B wire delta.
++//   BOTH ciphertexts (c0 || c1) into H1 -> 128.41 b classical Thm. 1 bound at d = 9, 0 B wire
++//   delta.
 +inline void rivain_derive_keys_prefixes(const uint8_t* h2_digest, size_t h2_len,
 +                                        faest::block128& k0, faest::block128& k1,
 +                                        std::array<uint8_t, 16>& p0, std::array<uint8_t, 16>& p1) {
@@ -491,13 +507,15 @@ index 511c04f..41a6198 100644
 +    memcpy(p1.data(), buf.data() + 48, 16);
 +    // Reserve bytes 0..3 for 32-bit counter (ell = 32) and set plaintext selector bit 1
 +    // at bit 0 of byte 4 (theta = 95 prefix bits), disjoint from VOLEitH iv (bit 0 of byte 4 = 0).
-+    p0[0] = p0[1] = p0[2] = p0[3] = 0; p0[4] |= 0x01u;
-+    p1[0] = p1[1] = p1[2] = p1[3] = 0; p1[4] |= 0x01u;
++    p0[0] = p0[1] = p0[2] = p0[3] = 0;
++    p0[4] |= 0x01u;
++    p1[0] = p1[1] = p1[2] = p1[3] = 0;
++    p1[4] |= 0x01u;
 +}
 +
 +inline void rivain_h1_delta(const uint8_t* h2_digest, size_t h2_len, uint32_t ctr,
-+                            const uint8_t c0[16], const uint8_t c1[16],
-+                            uint8_t delta_out[16], size_t delta_bits) {
++                            const uint8_t c0[16], const uint8_t c1[16], uint8_t delta_out[16],
++                            size_t delta_bits) {
 +    static constexpr uint8_t DOM1[] = "MOLE-Rivain-CipherPoW-H1";
 +    uint8_t ctr_le[4] = {uint8_t(ctr), uint8_t(ctr >> 8), uint8_t(ctr >> 16), uint8_t(ctr >> 24)};
 +    faest::hash_state hs;
@@ -512,9 +530,13 @@ index 511c04f..41a6198 100644
 +    const size_t zero_bits = 128 - delta_bits;
 +    if (zero_bits > 0) {
 +        uint64_t hi = 0;
-+        for (int j = 0; j < 8; ++j) hi |= uint64_t(delta_out[8 + j]) << (8 * j);
++        for (int j = 0; j < 8; ++j) {
++            hi |= uint64_t(delta_out[8 + j]) << (8 * j);
++        }
 +        hi &= (uint64_t(1) << (64 - zero_bits)) - 1;
-+        for (int j = 0; j < 8; ++j) delta_out[8 + j] = uint8_t(hi >> (8 * j));
++        for (int j = 0; j < 8; ++j) {
++            delta_out[8 + j] = uint8_t(hi >> (8 * j));
++        }
 +    }
 +}
 +
@@ -525,8 +547,9 @@ index 511c04f..41a6198 100644
 +                           const uint8_t* h2_digest, size_t h2_len, uint32_t* counter_out) {
 +    static_assert(BAVC::secpar_v == faest::secpar::s128,
 +                  "Rivain AES-128 CipherPoW requires secpar::s128");
-+    static_assert(BAVC::delta_bits_v == 120 || BAVC::delta_bits_v == 121,
-+                  "Rivain CipherPoW expects FAEST-EM-128f (delta_bits=120) or 128s (delta_bits=121)");
++    static_assert(
++        BAVC::delta_bits_v == 120 || BAVC::delta_bits_v == 121,
++        "Rivain CipherPoW expects FAEST-EM-128f (delta_bits=120) or 128s (delta_bits=121)");
 +    constexpr size_t ZERO_BITS = (128 - BAVC::delta_bits_v) + 3; // w+4-1: 11 (128f) or 10 (128s)
 +    static_assert(ZERO_BITS >= 1 && ZERO_BITS <= 16, "ZERO_BITS must fit in 16-bit mask");
 +
@@ -543,9 +566,12 @@ index 511c04f..41a6198 100644
 +    for (;;) {
 +        for (size_t j = 0; j < 8; ++j) {
 +            uint32_t c = ctr + static_cast<uint32_t>(j);
-+            auto x0 = p0; auto x1 = p1;
-+            x0[0] = x1[0] = uint8_t(c);       x0[1] = x1[1] = uint8_t(c >> 8);
-+            x0[2] = x1[2] = uint8_t(c >> 16); x0[3] = x1[3] = uint8_t(c >> 24);
++            auto x0 = p0;
++            auto x1 = p1;
++            x0[0] = x1[0] = uint8_t(c);
++            x0[1] = x1[1] = uint8_t(c >> 8);
++            x0[2] = x1[2] = uint8_t(c >> 16);
++            x0[3] = x1[3] = uint8_t(c >> 24);
 +            memcpy(&b0[j], x0.data(), 16);
 +            memcpy(&b1[j], x1.data(), 16);
 +        }
@@ -556,7 +582,9 @@ index 511c04f..41a6198 100644
 +            uint8_t y[16];
 +            memcpy(y, &yblk, 16);
 +            uint32_t low = uint32_t(y[0]) | (uint32_t(y[1]) << 8);
-+            if ((low & MASK) != 0) continue;
++            if ((low & MASK) != 0) {
++                continue;
++            }
 +            uint8_t c0[16], c1[16];
 +            memcpy(c0, &b0[j], 16);
 +            memcpy(c1, &b1[j], 16);
@@ -571,19 +599,21 @@ index 511c04f..41a6198 100644
 +                return true;
 +            }
 +        }
-+        if (ctr > UINT32_MAX - 8) return false;
++        if (ctr > UINT32_MAX - 8) {
++            return false;
++        }
 +        ctr += 8;
 +    }
 +}
 +
 +template <typename BAVC>
 +bool rivain_verify_pow_and_delta(const uint8_t* h2_digest, size_t h2_len,
-+                                 std::span<const uint8_t, 4> ctr_bytes,
-+                                 const uint8_t* delta_in) {
++                                 std::span<const uint8_t, 4> ctr_bytes, const uint8_t* delta_in) {
 +    static_assert(BAVC::secpar_v == faest::secpar::s128,
 +                  "Rivain AES-128 CipherPoW requires secpar::s128");
-+    static_assert(BAVC::delta_bits_v == 120 || BAVC::delta_bits_v == 121,
-+                  "Rivain CipherPoW expects FAEST-EM-128f (delta_bits=120) or 128s (delta_bits=121)");
++    static_assert(
++        BAVC::delta_bits_v == 120 || BAVC::delta_bits_v == 121,
++        "Rivain CipherPoW expects FAEST-EM-128f (delta_bits=120) or 128s (delta_bits=121)");
 +    constexpr size_t ZERO_BITS = (128 - BAVC::delta_bits_v) + 3; // w+4-1: 11 (128f) or 10 (128s)
 +    static_assert(ZERO_BITS >= 1 && ZERO_BITS <= 16, "ZERO_BITS must fit in 16-bit mask");
 +
@@ -595,9 +625,12 @@ index 511c04f..41a6198 100644
 +    faest::aes_keygen<faest::secpar::s128>(&rk1, k1);
 +    uint32_t ctr = uint32_t(ctr_bytes[0]) | (uint32_t(ctr_bytes[1]) << 8) |
 +                   (uint32_t(ctr_bytes[2]) << 16) | (uint32_t(ctr_bytes[3]) << 24);
-+    for (int i = 0; i < 4; ++i) { p0[i] = p1[i] = ctr_bytes[i]; }
++    for (int i = 0; i < 4; ++i) {
++        p0[i] = p1[i] = ctr_bytes[i];
++    }
 +    faest::block128 b0, b1;
-+    memcpy(&b0, p0.data(), 16); memcpy(&b1, p1.data(), 16);
++    memcpy(&b0, p0.data(), 16);
++    memcpy(&b1, p1.data(), 16);
 +    faest::aes_ecb<faest::secpar::s128, 1, 1>(&rk0, &b0);
 +    faest::aes_ecb<faest::secpar::s128, 1, 1>(&rk1, &b1);
 +    faest::block128 yblk = b0 ^ b1;
@@ -606,7 +639,9 @@ index 511c04f..41a6198 100644
 +    memcpy(c0, &b0, 16);
 +    memcpy(c1, &b1, 16);
 +    constexpr uint32_t MASK = (uint32_t{1} << ZERO_BITS) - 1;
-+    if (((uint32_t(y[0]) | (uint32_t(y[1]) << 8)) & MASK) != 0) return false;
++    if (((uint32_t(y[0]) | (uint32_t(y[1]) << 8)) & MASK) != 0) {
++        return false;
++    }
 +    uint8_t delta_check[16];
 +    rivain_h1_delta(h2_digest, h2_len, ctr, c0, c1, delta_check, BAVC::delta_bits_v);
 +    return memcmp(delta_in, delta_check, 16) == 0;
@@ -617,7 +652,7 @@ index 511c04f..41a6198 100644
  #include "faest_sig.hpp"      // from faest-arch-opt
  #include "hash.hpp"           // from faest-arch-opt
  #include "kos_vole_check.hpp" // from faest-arch-opt
-@@ -198,6 +356,16 @@ voleith_vole_gen(proof_span<Relation> proof_bytes, const typename Relation::inst
+@@ -198,6 +377,16 @@ voleith_vole_gen(proof_span<Relation> proof_bytes, const typename Relation::inst
      hasher.update(&mu, sizeof(mu));
      hasher.update_byte(4); // domain separator for H_4
      hasher.finalize(&iv, sizeof(iv));
@@ -634,7 +669,7 @@ index 511c04f..41a6198 100644
  
      auto allocated_vole_com_data = vole_commit_data<P, false>::alloc();
      if (!allocated_vole_com_data) {
-@@ -302,15 +470,30 @@ void voleith_prove_commit(proof_span<Relation> proof_bytes,
+@@ -302,15 +491,30 @@ void voleith_prove_commit(proof_span<Relation> proof_bytes,
  
      // chal3 <- H_2^3(chal2 || \tilde{a}_0 || \tilde{a}_1 || ... || ctr), where ctr is chosen
      // such that the last w_grind bits of chal3 are zero ("grinding").
@@ -666,7 +701,7 @@ index 511c04f..41a6198 100644
      // The grinding loop only fails if the 32-bit counter overflows, which happens with
      // negligible probability.
      if (!open_success) {
-@@ -381,6 +564,16 @@ voleith_vole_reconstruct(const_proof_span<Relation> proof_bytes,
+@@ -381,6 +585,16 @@ voleith_vole_reconstruct(const_proof_span<Relation> proof_bytes,
      hasher.update(&mu, sizeof(mu));
      hasher.update_byte(4); // domain separator for H_4
      hasher.finalize(&iv, sizeof(iv));
@@ -683,7 +718,7 @@ index 511c04f..41a6198 100644
  
      block_secpar<S> delta;
      memcpy(&delta, proof.delta().data(), sizeof(delta));
-@@ -473,6 +666,16 @@ bool voleith_verify_commit(const_proof_span<Relation> proof_bytes,
+@@ -473,6 +687,16 @@ bool voleith_verify_commit(const_proof_span<Relation> proof_bytes,
      std::array<uint8_t, CP::QS::CHECK_BYTES> qs_check;
      qs.verify(vole_com_data.q_mask().data(), proof.qs_proof().data(), qs_check.data());
  
@@ -700,7 +735,7 @@ index 511c04f..41a6198 100644
      // chal3 <- H_2^3(chal2 || \tilde{a}_0 || \tilde{a}_1 || ... || ctr)
      block_secpar<S> delta_check;
      hasher.init(S);
-@@ -484,6 +687,7 @@ bool voleith_verify_commit(const_proof_span<Relation> proof_bytes,
+@@ -484,6 +708,7 @@ bool voleith_verify_commit(const_proof_span<Relation> proof_bytes,
      hasher.finalize(&delta_check, sizeof(delta_check));
  
      return memcmp(proof.delta().data(), &delta_check, sizeof(delta_check)) == 0;
@@ -729,7 +764,7 @@ index 0b6fa5c..db4d16e 100644
  // Issuance
  
 diff --git a/tests/act/test_spend.cpp b/tests/act/test_spend.cpp
-index e629ff9..2599c3c 100644
+index e629ff9..f11b430 100644
 --- a/tests/act/test_spend.cpp
 +++ b/tests/act/test_spend.cpp
 @@ -78,7 +78,7 @@ size_t count_violated(const std::vector<bool>& v) {
@@ -751,9 +786,9 @@ index e629ff9..2599c3c 100644
 -    EXPECT_EQ(carries(MAX_CREDITS, 1), MAX_CREDITS);
 -    EXPECT_EQ(carries(uint64_t{1} << 63, uint64_t{1} << 63), uint64_t{1} << 63);
 +    EXPECT_EQ(block_carries(0, 0)[0], 0u);
-+    EXPECT_EQ(block_carries(0xff, 1)[0], 0x01u);             // k_8 = 1
-+    EXPECT_EQ(block_carries(0xffff, 1)[0], 0x03u);           // k_8 = k_16 = 1
-+    EXPECT_EQ(block_carries(MAX_CREDITS, 1)[0], 0xffu);      // all 8 byte-boundary carries
++    EXPECT_EQ(block_carries(0xff, 1)[0], 0x01u);        // k_8 = 1
++    EXPECT_EQ(block_carries(0xffff, 1)[0], 0x03u);      // k_8 = k_16 = 1
++    EXPECT_EQ(block_carries(MAX_CREDITS, 1)[0], 0xffu); // all 8 byte-boundary carries
 +    EXPECT_EQ(block_carries(uint64_t{1} << 63, uint64_t{1} << 63)[0], 0x80u); // k_64 = 1
  }
  
@@ -833,10 +868,10 @@ index aa36eb5..cd0f730 100644
  TEST(IssueRequest, WitnessIsConsistent) {
      using namespace ihat::detail;
 diff --git a/tests/ihat/test_redeem.cpp b/tests/ihat/test_redeem.cpp
-index 8172503..1acc599 100644
+index 8172503..1b26685 100644
 --- a/tests/ihat/test_redeem.cpp
 +++ b/tests/ihat/test_redeem.cpp
-@@ -81,15 +81,8 @@ size_t count_violated(const std::vector<bool>& v) {
+@@ -81,15 +81,9 @@ size_t count_violated(const std::vector<bool>& v) {
      return n;
  }
  
@@ -850,11 +885,12 @@ index 8172503..1acc599 100644
 -    w[b / 8] = static_cast<uint8_t>((w[b / 8] & ~(1u << (b % 8))) | (unsigned{value} << (b % 8)));
 -}
 +// Indices of the selector constraints for the 6-bit binary-tree selector.
-+constexpr size_t SELECTOR_OFF = 8 * REDEEM_WIT_OFF_B; // 6 bit constraints + 2 zero-pad constraints + range checks
++constexpr size_t SELECTOR_OFF =
++    8 * REDEEM_WIT_OFF_B; // 6 bit constraints + 2 zero-pad constraints + range checks
  
  } // namespace
  
-@@ -137,11 +130,6 @@ TEST(RedeemRelation, RejectsWrongSelector) {
+@@ -137,11 +131,6 @@ TEST(RedeemRelation, RejectsWrongSelector) {
      const auto x = make_instance();
      const auto honest = honest_witness();
  
@@ -866,7 +902,7 @@ index 8172503..1acc599 100644
      // Another Anchor is selected.
      for (size_t u = 0; u < x.anchors.size(); ++u) {
          if (u != ISSUER) {
-@@ -149,48 +137,26 @@ TEST(RedeemRelation, RejectsWrongSelector) {
+@@ -149,48 +138,26 @@ TEST(RedeemRelation, RejectsWrongSelector) {
          }
      }
  

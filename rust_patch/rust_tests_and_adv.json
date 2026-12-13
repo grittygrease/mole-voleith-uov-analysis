@@ -2,12 +2,12 @@
   "compiler": "rustc 1.99.0 (b940084d7 2026-09-28)",
   "rustflags": "-D warnings",
   "vole_mole_rs_upstream_commit": "21bf06705c68421987b7180bbfcd6e8ddb9d69bb",
-  "patch_sha256": "68eff869ac459ff9aeb7fb94ac71a563132f0d6d6a8d2016a60ad55f8c2c62a4",
+  "patch_sha256": "9fb46d953a8a767705b9cef66b46b1e454d22d94ec5642cd6739c9e4b5ccc59f",
   "matrices_count": 13,
   "total_passed": 964,
   "total_failed": 0,
   "total_warnings": 0,
-  "elapsed_wall_s": 504.03,
+  "elapsed_wall_s": 1044.69,
   "matrices": [
     {
       "name": "default",
@@ -16,8 +16,8 @@
       "failed": 0,
       "ignored": 1,
       "warnings": 0,
-      "elapsed_s": 60.42,
-      "summary": "test result: ok. 78 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 3.52s"
+      "elapsed_s": 86.87,
+      "summary": "test result: ok. 78 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 6.01s"
     },
     {
       "name": "gadgets_only",
@@ -29,8 +29,8 @@
       "failed": 0,
       "ignored": 1,
       "warnings": 0,
-      "elapsed_s": 26.57,
-      "summary": "test result: ok. 76 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 4.11s"
+      "elapsed_s": 37.62,
+      "summary": "test result: ok. 76 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 6.59s"
     },
     {
       "name": "gadgets_cipherpow_ip",
@@ -42,8 +42,8 @@
       "failed": 0,
       "ignored": 1,
       "warnings": 0,
-      "elapsed_s": 26.65,
-      "summary": "test result: ok. 76 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 4.45s"
+      "elapsed_s": 48.16,
+      "summary": "test result: ok. 76 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 6.86s"
     },
     {
       "name": "hardened_default",
@@ -55,8 +55,8 @@
       "failed": 0,
       "ignored": 1,
       "warnings": 0,
-      "elapsed_s": 29.45,
-      "summary": "test result: ok. 74 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 5.24s"
+      "elapsed_s": 40.91,
+      "summary": "test result: ok. 74 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 8.08s"
     },
     {
       "name": "hardened_em128s",
@@ -68,8 +68,8 @@
       "failed": 0,
       "ignored": 1,
       "warnings": 0,
-      "elapsed_s": 35.93,
-      "summary": "test result: ok. 74 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 8.42s"
+      "elapsed_s": 41.8,
+      "summary": "test result: ok. 74 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 9.87s"
     },
     {
       "name": "hardened_ip4",
@@ -81,8 +81,8 @@
       "failed": 0,
       "ignored": 1,
       "warnings": 0,
-      "elapsed_s": 29.98,
-      "summary": "test result: ok. 74 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 4.39s"
+      "elapsed_s": 43.71,
+      "summary": "test result: ok. 74 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 7.78s"
     },
     {
       "name": "mole_v2_fast",
@@ -94,8 +94,8 @@
       "failed": 0,
       "ignored": 1,
       "warnings": 0,
-      "elapsed_s": 30.83,
-      "summary": "test result: ok. 73 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 4.86s"
+      "elapsed_s": 44.82,
+      "summary": "test result: ok. 73 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 7.13s"
     },
     {
       "name": "mole_v2_compact",
@@ -107,8 +107,8 @@
       "failed": 0,
       "ignored": 1,
       "warnings": 0,
-      "elapsed_s": 28.41,
-      "summary": "test result: ok. 73 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 6.56s"
+      "elapsed_s": 39.3,
+      "summary": "test result: ok. 73 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 8.94s"
     },
     {
       "name": "mole_v2_mole10",
@@ -120,8 +120,8 @@
       "failed": 0,
       "ignored": 1,
       "warnings": 0,
-      "elapsed_s": 30.32,
-      "summary": "test result: ok. 73 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 7.04s"
+      "elapsed_s": 45.46,
+      "summary": "test result: ok. 73 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 13.06s"
     },
     {
       "name": "mole_v2_ultra",
@@ -133,8 +133,8 @@
       "failed": 0,
       "ignored": 1,
       "warnings": 0,
-      "elapsed_s": 36.69,
-      "summary": "test result: ok. 73 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 14.45s"
+      "elapsed_s": 95.7,
+      "summary": "test result: ok. 73 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 40.85s"
     },
     {
       "name": "mole_v2_fast_rvoleith_exp",
@@ -146,8 +146,8 @@
       "failed": 0,
       "ignored": 1,
       "warnings": 0,
-      "elapsed_s": 29.51,
-      "summary": "test result: ok. 73 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 4.88s"
+      "elapsed_s": 52.7,
+      "summary": "test result: ok. 73 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 8.96s"
     },
     {
       "name": "release_hardened_128f",
@@ -160,8 +160,8 @@
       "failed": 0,
       "ignored": 1,
       "warnings": 0,
-      "elapsed_s": 77.2,
-      "summary": "test result: ok. 74 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 5.31s"
+      "elapsed_s": 277.81,
+      "summary": "test result: ok. 74 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 22.34s"
     },
     {
       "name": "release_mole_v2_fast",
@@ -174,8 +174,8 @@
       "failed": 0,
       "ignored": 1,
       "warnings": 0,
-      "elapsed_s": 62.07,
-      "summary": "test result: ok. 73 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 8.41s"
+      "elapsed_s": 189.83,
+      "summary": "test result: ok. 73 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 8.79s"
     }
   ]
 }

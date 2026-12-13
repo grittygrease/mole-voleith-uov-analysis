@@ -49,6 +49,11 @@ def clone_or_verify_pinned(url: str, dest: pathlib.Path, rev: str) -> None:
         actual = git_head(dest)
         if actual != rev:
             raise RuntimeError(f"{dest} is at {actual}, expected pinned {rev}")
+        dirty = subprocess.check_output(
+            ["git", "-C", str(dest), "status", "--porcelain"], text=True
+        ).strip()
+        if dirty:
+            raise RuntimeError(f"{dest} has dirty working tree:\n{dirty}")
         return
     subprocess.run(["git", "clone", "--depth", "1", url, str(dest)], check=True)
     subprocess.run(["git", "-C", str(dest), "fetch", "--depth", "1", "origin", rev], check=True)

@@ -409,10 +409,10 @@ index 3fb9637..ea530ed 100644
      check_or_regenerate("act_kat.json", &generate_kat(), &|key, _| match key {
 diff --git a/src/adversarial.rs b/src/adversarial.rs
 new file mode 100644
-index 0000000..dcb4e8b
+index 0000000..b98f52a
 --- /dev/null
 +++ b/src/adversarial.rs
-@@ -0,0 +1,936 @@
+@@ -0,0 +1,972 @@
 +// Copyright 2026 The vole-mole Authors
 +//
 +// Licensed under the Apache License, Version 2.0 (the "License");
@@ -528,14 +528,7 @@ index 0000000..dcb4e8b
 +    witness: &[u8],
 +    rho: &[u8; 16],
 +) -> (Vec<u8>, usize) {
-+    let rel = act::spend::SpendRelation {
-+        pk: pk.uov(),
-+        nf,
-+        d,
-+        c_next,
-+        ctx_iss,
-+        challenge_digest: cd,
-+    };
++    let rel = act::spend::SpendRelation { pk: pk.uov(), nf, d, c_next, ctx_iss, challenge_digest: cd };
 +    let (proof, unsat) = voleith::prove_malicious(&rel, witness, rho);
 +    let mut req = Vec::with_capacity(act::SPEND_REQUEST_BYTES);
 +    req.extend_from_slice(&nf);
@@ -557,14 +550,7 @@ index 0000000..dcb4e8b
 +    witness: &[u8],
 +    rho: &[u8; 16],
 +) -> (Vec<u8>, usize) {
-+    let inst = ihat::RedeemInstance {
-+        anchors,
-+        nf,
-+        ctx_iss,
-+        ctx_red,
-+        challenge_digest: cd,
-+        max_shows,
-+    };
++    let inst = ihat::RedeemInstance { anchors, nf, ctx_iss, ctx_red, challenge_digest: cd, max_shows };
 +    let rel = ihat::redeem::RedeemRelation(inst);
 +    let (proof, unsat) = voleith::prove_malicious(&rel, witness, rho);
 +    let mut req = Vec::with_capacity(ihat::redeem_request_bytes(anchors.len()));
@@ -886,9 +872,8 @@ index 0000000..dcb4e8b
 +            counts.ihat_forgeries_rejected += 1;
 +        }
 +
-+        let honest_wit = ihat::redeem::encode_redeem_witness(
-+            &nf_key, &ctx_iss, &ctx_red, &r, &s, issuer, n, show_ok, max_shows,
-+        );
++        let honest_wit =
++            ihat::redeem::encode_redeem_witness(&nf_key, &ctx_iss, &ctx_red, &r, &s, issuer, n, show_ok, max_shows);
 +        let off_b = ihat::redeem::REDEEM_WIT_OFF_B;
 +        let off_eq = ihat::redeem::redeem_wit_off_eq(n);
 +
@@ -899,8 +884,16 @@ index 0000000..dcb4e8b
 +                for mask in [0x40u8, 0x80u8, 0xC0u8] {
 +                    let mut bad_wit = honest_wit.clone();
 +                    bad_wit[off_b] |= mask;
-+                    let (req, unsat) =
-+                        forge_ihat_redeem_request(&anchors, nf_ok, ctx_iss, ctx_red, cd, max_shows, &bad_wit, &[0x71; 16]);
++                    let (req, unsat) = forge_ihat_redeem_request(
++                        &anchors,
++                        nf_ok,
++                        ctx_iss,
++                        ctx_red,
++                        cd,
++                        max_shows,
++                        &bad_wit,
++                        &[0x71; 16],
++                    );
 +                    assert!(unsat > 0, "N={n} selector pad mask {mask:#x} must fail constraints");
 +                    assert_eq!(ihat::finalize_redeem(&cfg, &req, &cd), Err(ihat::Error::InvalidRequest));
 +                    counts.ihat_forgeries_rejected += 1;
@@ -924,8 +917,16 @@ index 0000000..dcb4e8b
 +                ] {
 +                    let mut bad_wit = honest_wit.clone();
 +                    bad_wit[byte_idx] = val;
-+                    let (req, unsat) =
-+                        forge_ihat_redeem_request(&anchors, nf_ok, ctx_iss, ctx_red, cd, max_shows, &bad_wit, &[0x73; 16]);
++                    let (req, unsat) = forge_ihat_redeem_request(
++                        &anchors,
++                        nf_ok,
++                        ctx_iss,
++                        ctx_red,
++                        cd,
++                        max_shows,
++                        &bad_wit,
++                        &[0x73; 16],
++                    );
 +                    assert!(unsat > 0, "N={n} {desc} must fail constraints");
 +                    assert_eq!(ihat::finalize_redeem(&cfg, &req, &cd), Err(ihat::Error::InvalidRequest));
 +                    counts.ihat_forgeries_rejected += 1;
@@ -937,8 +938,16 @@ index 0000000..dcb4e8b
 +                for bad_u in [n as u8, if n <= 64 { 63u8 } else { 127u8 }] {
 +                    let mut bad_wit = honest_wit.clone();
 +                    bad_wit[off_b] = bad_u;
-+                    let (req, unsat) =
-+                        forge_ihat_redeem_request(&anchors, nf_ok, ctx_iss, ctx_red, cd, max_shows, &bad_wit, &[0x74; 16]);
++                    let (req, unsat) = forge_ihat_redeem_request(
++                        &anchors,
++                        nf_ok,
++                        ctx_iss,
++                        ctx_red,
++                        cd,
++                        max_shows,
++                        &bad_wit,
++                        &[0x74; 16],
++                    );
 +                    assert!(unsat > 0, "N={n} oob index {bad_u} must fail constraints");
 +                    assert_eq!(ihat::finalize_redeem(&cfg, &req, &cd), Err(ihat::Error::InvalidRequest));
 +                    counts.ihat_forgeries_rejected += 1;
@@ -949,8 +958,16 @@ index 0000000..dcb4e8b
 +                    let mut bad_wit = honest_wit.clone();
 +                    bad_wit[off_b] = bad_v;
 +                    bad_wit[off_b + 1] = 1u8 << 2;
-+                    let (req, unsat) =
-+                        forge_ihat_redeem_request(&anchors, nf_ok, ctx_iss, ctx_red, cd, max_shows, &bad_wit, &[0x75; 16]);
++                    let (req, unsat) = forge_ihat_redeem_request(
++                        &anchors,
++                        nf_ok,
++                        ctx_iss,
++                        ctx_red,
++                        cd,
++                        max_shows,
++                        &bad_wit,
++                        &[0x75; 16],
++                    );
 +                    assert!(unsat > 0, "N=150 oob last-chunk v={bad_v} must fail constraints");
 +                    assert_eq!(ihat::finalize_redeem(&cfg, &req, &cd), Err(ihat::Error::InvalidRequest));
 +                    counts.ihat_forgeries_rejected += 1;
@@ -976,8 +993,16 @@ index 0000000..dcb4e8b
 +                if multi_hot[off_b] == 0 {
 +                    multi_hot[off_b] = 0x03;
 +                }
-+                let (req, unsat) =
-+                    forge_ihat_redeem_request(&anchors, nf_ok, ctx_iss, ctx_red, cd, max_shows, &multi_hot, &[0x72; 16]);
++                let (req, unsat) = forge_ihat_redeem_request(
++                    &anchors,
++                    nf_ok,
++                    ctx_iss,
++                    ctx_red,
++                    cd,
++                    max_shows,
++                    &multi_hot,
++                    &[0x72; 16],
++                );
 +                assert!(unsat > 0, "N={n} baseline multi-hot must fail constraints");
 +                assert_eq!(ihat::finalize_redeem(&cfg, &req, &cd), Err(ihat::Error::InvalidRequest));
 +                counts.ihat_forgeries_rejected += 1;
@@ -994,7 +1019,14 @@ index 0000000..dcb4e8b
 +                    );
 +                    bad_wit[off_eq] = eq_val;
 +                    let (req, unsat) = forge_ihat_redeem_request(
-+                        &anchors, nf_bad, ctx_iss, ctx_red, cd, max_shows, &bad_wit, &[0x76; 16],
++                        &anchors,
++                        nf_bad,
++                        ctx_iss,
++                        ctx_red,
++                        cd,
++                        max_shows,
++                        &bad_wit,
++                        &[0x76; 16],
 +                    );
 +                    assert!(unsat > 0, "forged show_index={bad_show} eq={eq_val} must violate constraints");
 +                    assert_eq!(ihat::finalize_redeem(&cfg, &req, &cd), Err(ihat::Error::InvalidRequest));
@@ -1021,9 +1053,8 @@ index 0000000..dcb4e8b
 +    let cfg64 = ihat::RedeemConfig::new(&anchors64, ctx_iss, ctx_red, 4).unwrap();
 +    let nf_rogue = ihat::derive(&r_nf_key, &ctx_red, 0);
 +    for claimed_idx in [0usize, 31, 63] {
-+        let bad_wit = ihat::redeem::encode_redeem_witness(
-+            &r_nf_key, &ctx_iss, &ctx_red, &r_r, &r_s, claimed_idx, 64, 0, 4,
-+        );
++        let bad_wit =
++            ihat::redeem::encode_redeem_witness(&r_nf_key, &ctx_iss, &ctx_red, &r_r, &r_s, claimed_idx, 64, 0, 4);
 +        let (req, unsat) =
 +            forge_ihat_redeem_request(&anchors64, nf_rogue, ctx_iss, ctx_red, cd, 4, &bad_wit, &[0x78; 16]);
 +        assert!(unsat > 0, "rogue anchor claiming idx {claimed_idx} must violate constraints");
@@ -1054,9 +1085,8 @@ index 0000000..dcb4e8b
 +    let (rs_nf, rs_r, rs_s) = unpack_ihat_token(&rogue_shared_tok);
 +    let nf_rs = ihat::derive(&rs_nf, &ctx_red, 0);
 +    for claimed_idx in [0usize, 47, 63] {
-+        let bad_wit = ihat::redeem::encode_redeem_witness(
-+            &rs_nf, &ctx_iss, &ctx_red, &rs_r, &rs_s, claimed_idx, 64, 0, 4,
-+        );
++        let bad_wit =
++            ihat::redeem::encode_redeem_witness(&rs_nf, &ctx_iss, &ctx_red, &rs_r, &rs_s, claimed_idx, 64, 0, 4);
 +        let (req, unsat) =
 +            forge_ihat_redeem_request(&compact_set, nf_rs, ctx_iss, ctx_red, cd, 4, &bad_wit, &[0x79; 16]);
 +        assert!(unsat > 0, "shared-seed rogue anchor claiming idx {claimed_idx} must violate constraints");
@@ -1070,10 +1100,10 @@ index 0000000..dcb4e8b
 +/// grinding-threshold bypass rejection, and explicit single-AES `AES^{-1}` inversion contrast.
 +#[cfg(feature = "cipherpow")]
 +pub fn run_cipherpow_adversarial_suite(counts: &mut SuiteCounts) {
-+    use aes::cipher::{Array, BlockCipherDecrypt, KeyInit};
 +    use crate::voleith::aes::{RoundKeys, audit};
 +    use crate::voleith::block::Block;
 +    use crate::voleith::{Em128f, Em128s, ParamSet, rivain_derive_params, rivain_h1_delta, rivain_zero_bits};
++    use aes::cipher::{Array, BlockCipherDecrypt, KeyInit};
 +
 +    let mut rng = DetRng::new(0xC1F0_0003);
 +
@@ -1220,7 +1250,13 @@ index 0000000..dcb4e8b
 +    let off_p = act::NF_BYTES + 8 + 32;
 +    let l_act = voleith::layout::<act::spend::SpendRelation>(act::spend::SPEND_WITNESS_BYTES);
 +    let mut offsets: Vec<usize> = vec![
-+        0, 12, 23, 24, 31, 32, 63,
++        0,
++        12,
++        23,
++        24,
++        31,
++        32,
++        63,
 +        off_p + l_act.off_corrections,
 +        off_p + l_act.off_cmult,
 +        off_p + l_act.off_cmult + 100,
@@ -1804,7 +1840,7 @@ index 306db46..5daed0e 100644
  /// Generate an issue request for the issuance context. Returns the Client's pending token and the
  /// request to send to the Anchor.
 diff --git a/src/ihat/mod.rs b/src/ihat/mod.rs
-index a072980..38d55db 100644
+index a072980..bbfec6d 100644
 --- a/src/ihat/mod.rs
 +++ b/src/ihat/mod.rs
 @@ -90,8 +90,8 @@
@@ -1916,16 +1952,12 @@ index a072980..38d55db 100644
  fn add_selector_constraints<Q: Qs>(q: &mut Q, num_anchors: usize, wit_off_b: usize) -> Vec<Q::Bit<1>> {
      let mut b: Vec<Q::Bit<1>> =
          (0..8 * selector_bytes(num_anchors)).map(|u| q.witness_bit(8 * wit_off_b + u)).collect();
-@@ -267,11 +309,97 @@ fn add_selector_constraints<Q: Qs>(q: &mut Q, num_anchors: usize, wit_off_b: usi
+@@ -267,11 +309,93 @@ fn add_selector_constraints<Q: Qs>(q: &mut Q, num_anchors: usize, wit_off_b: usi
      b
  }
  
 +#[cfg(feature = "degree9-gadgets")]
-+fn expand_level<Q: Qs, const D: usize, const E: usize>(
-+    q: &Q,
-+    level: &[Q::Bit<D>],
-+    xj: &Q::Bit<1>,
-+) -> Vec<Q::Bit<E>> {
++fn expand_level<Q: Qs, const D: usize, const E: usize>(q: &Q, level: &[Q::Bit<D>], xj: &Q::Bit<1>) -> Vec<Q::Bit<E>> {
 +    let mut nxt = Vec::with_capacity(level.len() * 2);
 +    for node in level {
 +        let br1 = q.bit_mul::<D, 1, E>(node, xj);
@@ -2015,7 +2047,7 @@ index a072980..38d55db 100644
      b: &[Q::Bit<1>],
      wit_off_s: usize,
      out: &[Q::Bit<OUTPUT_DEGREE>],
-@@ -280,10 +408,24 @@ fn add_signature_constraint<Q: Qs>(
+@@ -280,10 +404,24 @@ fn add_signature_constraint<Q: Qs>(
  ) {
      let l = Combination::new(chal2, dst);
      let s: [Q::Val<1>; N] = core::array::from_fn(|i| q.witness_byte(wit_off_s + i));
@@ -2043,7 +2075,7 @@ index a072980..38d55db 100644
      }
      let mut lout = q.val_const::<OUTPUT_DEGREE>(Block::ZERO);
      for k in 0..M {
-@@ -294,20 +436,181 @@ fn add_signature_constraint<Q: Qs>(
+@@ -294,20 +432,181 @@ fn add_signature_constraint<Q: Qs>(
      q.add_constraint::<OUTPUT_DEGREE>(&x);
  }
  
@@ -2234,17 +2266,14 @@ index a072980..38d55db 100644
          }
          h.update(&self.nf)
              .update(&self.ctx_iss)
-@@ -331,16 +634,33 @@ fn expand_redeem_seed(dst: &[u8], seed: &Seed) -> ProveSeed {
+@@ -331,16 +630,30 @@ fn expand_redeem_seed(dst: &[u8], seed: &Seed) -> ProveSeed {
      rho
  }
  
 +#[derive(Clone)]
 +enum AnchorStorage<'a> {
 +    /// Borrowed full expanded keys (with automatic detection when all keys share `pk_seed`).
-+    Full {
-+        keys: Vec<&'a uov::PublicKey>,
-+        all_same_seed: bool,
-+    },
++    Full { keys: Vec<&'a uov::PublicKey>, all_same_seed: bool },
 +    /// Compact shared-seed storage: ONE expanded `(P1, P2)` (`274.7 KB`) + `N` compact `P3` blocks
 +    /// (`46.6 KB` each -> `3.25 MB` for `N=64` vs `20.5 MB` expanded).
 +    CompactShared {
@@ -2271,7 +2300,7 @@ index a072980..38d55db 100644
  }
  
  impl<'a> AnchorSet<'a> {
-@@ -361,25 +681,131 @@ impl<'a> AnchorSet<'a> {
+@@ -361,25 +674,130 @@ impl<'a> AnchorSet<'a> {
          if digests.windows(2).any(|d| d[0] == d[1]) {
              return Err(Error::InvalidAnchorSet);
          }
@@ -2288,8 +2317,7 @@ index a072980..38d55db 100644
 +        pk_seed: &[u8; 16],
 +        p3_blocks: impl IntoIterator<Item = &'a [u8; 46575]>,
 +    ) -> Result<AnchorSet<'static>, Error> {
-+        let p3s: Vec<Box<[u8; uov::P3_BYTES]>> =
-+            p3_blocks.into_iter().map(|p| Box::new(*p)).collect();
++        let p3s: Vec<Box<[u8; uov::P3_BYTES]>> = p3_blocks.into_iter().map(|p| Box::new(*p)).collect();
 +        if p3s.is_empty() || u32::try_from(p3s.len()).is_err() {
 +            return Err(Error::InvalidAnchorSet);
 +        }
@@ -2554,7 +2582,7 @@ index 6781270..868c3ce 100644
          ctx_iss: config.ctx_iss,
          ctx_red: config.ctx_red,
 diff --git a/src/ihat/tests.rs b/src/ihat/tests.rs
-index 402bbe3..030f50f 100644
+index 402bbe3..614af05 100644
 --- a/src/ihat/tests.rs
 +++ b/src/ihat/tests.rs
 @@ -13,6 +13,7 @@
@@ -2652,7 +2680,7 @@ index 402bbe3..030f50f 100644
              nf: forged_nf,
              ctx_iss,
              ctx_red,
-@@ -803,3 +834,72 @@ fn keypair_generate_debug_eq_and_hash() {
+@@ -803,3 +834,80 @@ fn keypair_generate_debug_eq_and_hash() {
      assert!(!set.insert(&pk_reexpanded));
      assert!(set.insert(&bad_pk));
  }
@@ -2679,14 +2707,22 @@ index 402bbe3..030f50f 100644
 +    // Reject duplicate P3 or mismatched seed.
 +    let other_sk = SecretKey::new_with_pk_seed(&[9u8; 32], &[0x11u8; 16]);
 +    assert_eq!(AnchorSet::from_shared_seed_keys([pks[0], other_sk.public_key()]).err(), Some(Error::InvalidAnchorSet));
-+    assert_eq!(AnchorSet::from_shared_seed_p3s(&pk_seed, [pks[0].p3_bytes(), pks[0].p3_bytes()]).err(), Some(Error::InvalidAnchorSet));
++    assert_eq!(
++        AnchorSet::from_shared_seed_p3s(&pk_seed, [pks[0].p3_bytes(), pks[0].p3_bytes()]).err(),
++        Some(Error::InvalidAnchorSet)
++    );
 +
 +    // Check RAM reduction at N=64: 3.25 MB vs 20.56 MB (>6x smaller!).
 +    let compact64 = AnchorSet::from_shared_seed_keys(pks[..64].iter().copied()).unwrap();
 +    let full64 = AnchorSet::new(pks[..64].iter().copied()).unwrap();
 +    assert!(compact64.is_shared_seed());
 +    assert!(full64.is_shared_seed());
-+    assert!(compact64.memory_bytes() * 6 < full64.memory_bytes(), "compact={} full={}", compact64.memory_bytes(), full64.memory_bytes());
++    assert!(
++        compact64.memory_bytes() * 6 < full64.memory_bytes(),
++        "compact={} full={}",
++        compact64.memory_bytes(),
++        full64.memory_bytes()
++    );
 +
 +    let seed = [0x42u8; SEED_BYTES];
 +    for &n in &[1usize, 3, 63, 64, 65, 128, 129] {
@@ -2739,7 +2775,7 @@ index 8126807..fce521d 100644
  
  use serde_json::{Map, Value};
 diff --git a/src/keypair.rs b/src/keypair.rs
-index 8776f38..9937f6b 100644
+index 8776f38..b078066 100644
 --- a/src/keypair.rs
 +++ b/src/keypair.rs
 @@ -23,6 +23,10 @@ macro_rules! define_keypair {
@@ -2753,7 +2789,7 @@ index 8776f38..9937f6b 100644
  
          #[doc = concat!("An ", $holder, "'s secret key, alongside its public key.")]
          ///
-@@ -44,6 +48,57 @@ macro_rules! define_keypair {
+@@ -44,6 +48,54 @@ macro_rules! define_keypair {
                  Self { sk, pk: PublicKey(pk) }
              }
  
@@ -2765,10 +2801,7 @@ index 8776f38..9937f6b 100644
 +            }
 +
 +            /// Generate a fresh key pair under a shared CRS/epoch `pk_seed` from a CSPRNG.
-+            pub fn generate_with_pk_seed(
-+                pk_seed: &[u8; 16],
-+                rng: &mut (impl rand_core::CryptoRng + ?Sized),
-+            ) -> Self {
++            pub fn generate_with_pk_seed(pk_seed: &[u8; 16], rng: &mut (impl rand_core::CryptoRng + ?Sized)) -> Self {
 +                let mut bytes = [0u8; SECRET_KEY_BYTES];
 +                rand_core::Rng::fill_bytes(rng, &mut bytes);
 +                Self::new_with_pk_seed(&bytes, pk_seed)
@@ -2811,7 +2844,7 @@ index 8776f38..9937f6b 100644
              /// Generate a fresh key pair from a cryptographically secure random number generator.
              ///
              /// This produces an ephemeral key pair in memory; if you need to persist the secret
-@@ -110,11 +165,31 @@ macro_rules! define_keypair {
+@@ -110,11 +162,31 @@ macro_rules! define_keypair {
                  Self($crate::uov::PublicKey::new(bytes))
              }
  
@@ -2844,7 +2877,7 @@ index 8776f38..9937f6b 100644
                  &self.0
              }
 diff --git a/src/lib.rs b/src/lib.rs
-index bdf505f..280a16e 100644
+index bdf505f..1f26f2b 100644
 --- a/src/lib.rs
 +++ b/src/lib.rs
 @@ -30,6 +30,8 @@
@@ -2863,7 +2896,7 @@ index bdf505f..280a16e 100644
 +
 +/// Deterministic wire-profile version byte. Returns `default_version` when no wire-changing
 +/// Cargo features are active (preserving upstream KATs byte-for-byte) and assigns a unique
-+/// domain-separated version in `100..=243` to every non-default feature profile.
++/// domain-separated version in `100..=242` to every non-default feature profile.
 +pub(crate) const fn wire_profile_version(default_version: u8) -> u8 {
 +    let param: u8 = if cfg!(feature = "em128s") {
 +        1
@@ -2947,10 +2980,10 @@ index 0d04102..7dff8eb 100644
  pub(super) fn gf_inv<B: Backend>(a: u8) -> u8 {
 diff --git a/src/uov/backend/wasm.rs b/src/uov/backend/wasm.rs
 new file mode 100644
-index 0000000..8990095
+index 0000000..3ef4efe
 --- /dev/null
 +++ b/src/uov/backend/wasm.rs
-@@ -0,0 +1,104 @@
+@@ -0,0 +1,99 @@
 +// Copyright 2026 The vole-mole Authors
 +//
 +// Licensed under the Apache License, Version 2.0 (the "License");
@@ -3018,18 +3051,13 @@ index 0000000..8990095
 +        let c2 = xtime(c1);
 +        let c4 = xtime(c2);
 +        let c8 = xtime(c4);
-+        let lo = v128_xor(
-+            v128_xor(v128_and(c1, M0), v128_and(c2, M1)),
-+            v128_xor(v128_and(c4, M2), v128_and(c8, M3)),
-+        );
++        let lo = v128_xor(v128_xor(v128_and(c1, M0), v128_and(c2, M1)), v128_xor(v128_and(c4, M2), v128_and(c8, M3)));
 +        let c16 = xtime(c8);
 +        let c32 = xtime(c16);
 +        let c64 = xtime(c32);
 +        let c128 = xtime(c64);
-+        let hi = v128_xor(
-+            v128_xor(v128_and(c16, M0), v128_and(c32, M1)),
-+            v128_xor(v128_and(c64, M2), v128_and(c128, M3)),
-+        );
++        let hi =
++            v128_xor(v128_xor(v128_and(c16, M0), v128_and(c32, M1)), v128_xor(v128_and(c64, M2), v128_and(c128, M3)));
 +        (lo, hi)
 +    }
 +    #[inline(always)]
@@ -3057,10 +3085,10 @@ index 0000000..8990095
 +}
 diff --git a/src/uov/beullens.rs b/src/uov/beullens.rs
 new file mode 100644
-index 0000000..2e41e06
+index 0000000..24b4109
 --- /dev/null
 +++ b/src/uov/beullens.rs
-@@ -0,0 +1,604 @@
+@@ -0,0 +1,591 @@
 +// Copyright 2026 The vole-mole Authors
 +//
 +// Licensed under the Apache License, Version 2.0 (the "License");
@@ -3171,11 +3199,7 @@ index 0000000..2e41e06
 +/// Conditional on invertibility of the leading `M x M` block (probability `~1 - 1/256`), `x` is
 +/// uniformly distributed over `{x : L x = rhs}` whenever `u_rand[M..V]` is uniform. Returns `None`
 +/// if the leading `M x M` block is singular (triggering rejection sampling with a fresh seed).
-+fn solve_underdetermined_m_by_v<B: Backend>(
-+    lt: &[u8],
-+    rhs: &[u8; M],
-+    u_rand: &[u8; V],
-+) -> Option<[u8; V]> {
++fn solve_underdetermined_m_by_v<B: Backend>(lt: &[u8], rhs: &[u8; M], u_rand: &[u8; V]) -> Option<[u8; V]> {
 +    let mut adj = *rhs;
 +    for k in 0..M {
 +        let row = &lt[k * V..(k + 1) * V];
@@ -3207,11 +3231,7 @@ index 0000000..2e41e06
 +/// Because `A` is constructed from secret oil columns `o_0, o_1`, all pivot selection, scaling,
 +/// and row elimination execute unconditionally with zero secret-dependent branches; only the
 +/// final non-singularity bit is branched on for rejection sampling (rejected seeds are discarded).
-+fn solve_batched_v_by_v<B: Backend>(
-+    a: &[u8],
-+    rhs: &[u8],
-+    num_rhs: usize,
-+) -> Option<Vec<u8>> {
++fn solve_batched_v_by_v<B: Backend>(a: &[u8], rhs: &[u8], num_rhs: usize) -> Option<Vec<u8>> {
 +    // Disjoint 16-byte SIMD chunk layout:
 +    //   chunks 0..5 (bytes 0..80): V x V matrix A (V <= 78 <= 80)
 +    //   chunks 5..8 (bytes 80..128): V x num_rhs RHS block (num_rhs = 43 <= 48)
@@ -3297,8 +3317,7 @@ index 0000000..2e41e06
 +    for j in 2..O {
 +        eq &= p3[p3_off(0, j)..p3_off(0, j) + M].ct_eq(&r_targets[r_pos..r_pos + M]);
 +        r_pos += M;
-+        eq &= p3[p3_off(1, j)..p3_off(1, j) + ROW1_PRESCRIBED]
-+            .ct_eq(&r_targets[r_pos..r_pos + ROW1_PRESCRIBED]);
++        eq &= p3[p3_off(1, j)..p3_off(1, j) + ROW1_PRESCRIBED].ct_eq(&r_targets[r_pos..r_pos + ROW1_PRESCRIBED]);
 +        r_pos += ROW1_PRESCRIBED;
 +    }
 +    debug_assert_eq!(r_pos, BEULLENS_PRESCRIBED_BYTES);
@@ -3430,8 +3449,7 @@ index 0000000..2e41e06
 +    for j in 2..O {
 +        p3[p3_off(0, j)..p3_off(0, j) + M].copy_from_slice(&r_targets[r_pos..r_pos + M]);
 +        r_pos += M;
-+        p3[p3_off(1, j)..p3_off(1, j) + ROW1_PRESCRIBED]
-+            .copy_from_slice(&r_targets[r_pos..r_pos + ROW1_PRESCRIBED]);
++        p3[p3_off(1, j)..p3_off(1, j) + ROW1_PRESCRIBED].copy_from_slice(&r_targets[r_pos..r_pos + ROW1_PRESCRIBED]);
 +        r_pos += ROW1_PRESCRIBED;
 +    }
 +    assert_eq!(r_pos, BEULLENS_PRESCRIBED_BYTES);
@@ -3582,10 +3600,7 @@ index 0000000..2e41e06
 +        for j in 2..O {
 +            assert_eq!(&p3[p3_off(0, j)..p3_off(0, j) + M], &r_targets[chk..chk + M]);
 +            chk += M;
-+            assert_eq!(
-+                &p3[p3_off(1, j)..p3_off(1, j) + ROW1_PRESCRIBED],
-+                &r_targets[chk..chk + ROW1_PRESCRIBED]
-+            );
++            assert_eq!(&p3[p3_off(1, j)..p3_off(1, j) + ROW1_PRESCRIBED], &r_targets[chk..chk + ROW1_PRESCRIBED]);
 +            chk += ROW1_PRESCRIBED;
 +        }
 +        assert_eq!(chk, BEULLENS_PRESCRIBED_BYTES);
@@ -3818,7 +3833,7 @@ index b87da5e..d00b112 100644
 +    store_target::<B>(y)
 +}
 diff --git a/src/uov/mod.rs b/src/uov/mod.rs
-index 1b10f53..bd5aef7 100644
+index 1b10f53..480744f 100644
 --- a/src/uov/mod.rs
 +++ b/src/uov/mod.rs
 @@ -24,20 +24,33 @@
@@ -3923,7 +3938,7 @@ index 1b10f53..bd5aef7 100644
  impl SecretKey {
      /// Derive the preimage of the given target under the key pair's public key `pk`, i.e.,
      /// P(preimage) = target, where P is the public map (pqov's `ov_derive_preimage`).
-@@ -98,6 +152,24 @@ impl SecretKey {
+@@ -98,6 +152,21 @@ impl SecretKey {
      pub fn derive_preimage(&self, pk: &PublicKey, target: &Target) -> Result<Preimage, Error> {
          derive_preimage::<Native>(self, pk, target)
      }
@@ -3939,16 +3954,13 @@ index 1b10f53..bd5aef7 100644
 +    /// Reconstruct an expanded `SecretKey` from compact Beullens secret bytes (`sk_seed || O`) and
 +    /// its corresponding `PublicKey` without re-solving linear systems. Returns `Err(Error)` if
 +    /// `O` does not reproduce `pk`'s `P^(3)` block.
-+    pub fn from_beullens_secret_bytes(
-+        bytes: &[u8; BEULLENS_SECRET_KEY_BYTES],
-+        pk: &PublicKey,
-+    ) -> Result<Self, Error> {
++    pub fn from_beullens_secret_bytes(bytes: &[u8; BEULLENS_SECRET_KEY_BYTES], pk: &PublicKey) -> Result<Self, Error> {
 +        beullens::expand_beullens_secret_key::<Native>(bytes, pk)
 +    }
  }
  
  /// An expanded public key.
-@@ -119,6 +191,18 @@ impl PublicKey {
+@@ -119,6 +188,18 @@ impl PublicKey {
          Self { bytes: bytes.to_vec().into_boxed_slice().try_into().unwrap(), expanded, digest }
      }
  
@@ -3967,7 +3979,7 @@ index 1b10f53..bd5aef7 100644
      /// The compressed public key.
      pub fn bytes(&self) -> &[u8; PUBLIC_KEY_BYTES] {
          &self.bytes
-@@ -138,6 +222,21 @@ impl PublicKey {
+@@ -138,6 +219,21 @@ impl PublicKey {
      pub fn digest(&self) -> &[u8; PUBLIC_KEY_DIGEST_BYTES] {
          &self.digest
      }
@@ -3989,7 +4001,7 @@ index 1b10f53..bd5aef7 100644
  }
  
  /// Call `f(i, j, coeffs)` for each monomial x_i * x_j (i <= j) of the public map P, where `coeffs`
-@@ -173,17 +272,17 @@ pub fn for_each_monomial(pk: &[u8], mut f: impl FnMut(usize, usize, &[u8; M])) {
+@@ -173,17 +269,17 @@ pub fn for_each_monomial(pk: &[u8], mut f: impl FnMut(usize, usize, &[u8; M])) {
  // Layout helpers.
  
  /// Offset of the coefficients of x_i x_j (i <= j < V) in P1.
@@ -4184,7 +4196,7 @@ index f184bb5..b708cb8 100644
  
      pub fn encrypt_many<const N: usize>(rks: &[RoundKeys; N], x: &[Block; N]) -> [Block; N] {
 diff --git a/src/voleith/bavc.rs b/src/voleith/bavc.rs
-index fd48b81..3a1b77a 100644
+index fd48b81..04b446f 100644
 --- a/src/voleith/bavc.rs
 +++ b/src/voleith/bavc.rs
 @@ -19,8 +19,15 @@ use crate::voleith::block::{Block, as_bytes};
@@ -4253,17 +4265,16 @@ index fd48b81..3a1b77a 100644
      hash_leaves::<P>(iv, &tree, &mut hashed);
      ProverCommitment { tree, hashed }
  }
-@@ -197,7 +221,8 @@ pub fn open<P: ParamSet>(com: &ProverCommitment, delta: &[u8; 16], opening: &mut
+@@ -197,7 +221,7 @@ pub fn open<P: ParamSet>(com: &ProverCommitment, delta: &[u8; 16], opening: &mut
      let mut w = 0;
      for (vec, &d) in delta_i.iter().enumerate() {
          let h = hash_pos::<P>(vec, d);
 -        opening[w..w + HASH_LEN].copy_from_slice(as_bytes(&com.hashed[2 * h..2 * h + 2]));
-+        opening[w..w + HASH_LEN]
-+            .copy_from_slice(as_bytes(&com.hashed[HASH_BLOCKS * h..HASH_BLOCKS * (h + 1)]));
++        opening[w..w + HASH_LEN].copy_from_slice(as_bytes(&com.hashed[HASH_BLOCKS * h..HASH_BLOCKS * (h + 1)]));
          w += HASH_LEN;
      }
      for i in (0..first_leaf::<P>()).rev() {
-@@ -246,13 +271,15 @@ pub fn verify<P: ParamSet>(iv: Block, opening: &[u8], delta: &[u8; 16]) -> Optio
+@@ -246,13 +270,15 @@ pub fn verify<P: ParamSet>(iv: Block, opening: &[u8], delta: &[u8; 16]) -> Optio
          }
      }
      expand_tree::<P>(iv, &mut tree, 1, Some(&revealed));
@@ -4282,7 +4293,7 @@ index fd48b81..3a1b77a 100644
      }
      Some(VerifierCommitment { tree, hashed, delta_i })
  }
-@@ -335,20 +362,28 @@ mod tests {
+@@ -335,20 +361,28 @@ mod tests {
          let mut opening = vec![0u8; P::OPEN_BYTES];
          let mut delta = [0u8; 16];
          let mut found = 0;
@@ -4321,7 +4332,7 @@ index fd48b81..3a1b77a 100644
                      }
                  }
              }
-@@ -365,4 +400,11 @@ mod tests {
+@@ -365,4 +399,11 @@ mod tests {
      fn open_verify_roundtrip_128s() {
          open_verify_roundtrip::<Em128s>();
      }
@@ -6259,10 +6270,10 @@ index 99741d0..990011c 100644
  }
  
 diff --git a/src/voleith/mod.rs b/src/voleith/mod.rs
-index bf40c96..cbe9926 100644
+index bf40c96..eee32e2 100644
 --- a/src/voleith/mod.rs
 +++ b/src/voleith/mod.rs
-@@ -53,13 +53,90 @@ pub mod vole;
+@@ -53,13 +53,81 @@ pub mod vole;
  use core::marker::PhantomData;
  
  use block::Block;
@@ -6309,18 +6320,9 @@ index bf40c96..cbe9926 100644
 +}
 +
 +#[cfg(feature = "cipherpow")]
-+pub(crate) fn rivain_h1_delta<P: ParamSet>(
-+    h2_digest: &[u8; 32],
-+    ctr: u32,
-+    c0: &[u8; 16],
-+    c1: &[u8; 16],
-+) -> [u8; 16] {
++pub(crate) fn rivain_h1_delta<P: ParamSet>(h2_digest: &[u8; 32], ctr: u32, c0: &[u8; 16], c1: &[u8; 16]) -> [u8; 16] {
 +    let mut h = Shake128::new();
-+    h.update(RIVAIN_H1_DST)
-+        .update(h2_digest)
-+        .update(&ctr.to_le_bytes())
-+        .update(c0)
-+        .update(c1);
++    h.update(RIVAIN_H1_DST).update(h2_digest).update(&ctr.to_le_bytes()).update(c0).update(c1);
 +    let raw: [u8; 16] = h.finalize();
 +    let mask = if P::DELTA_BITS >= 128 { u128::MAX } else { (1u128 << P::DELTA_BITS) - 1 };
 +    (u128::from_le_bytes(raw) & mask).to_le_bytes()
@@ -6354,7 +6356,7 @@ index bf40c96..cbe9926 100644
  pub type Dst = [u8; 7];
  
  pub const PROVE_SEED_BYTES: usize = 16;
-@@ -161,7 +238,16 @@ fn hash_mu<R: Relation>(inst: Option<&R>) -> [u8; 32] {
+@@ -161,7 +229,16 @@ fn hash_mu<R: Relation>(inst: Option<&R>) -> [u8; 32] {
  fn hash_iv(iv_pre: &[u8], mu: &[u8; 32]) -> Block {
      let mut h = Shake128::new();
      h.update(iv_pre).update(mu).update_byte(4);
@@ -6372,7 +6374,7 @@ index bf40c96..cbe9926 100644
  }
  
  fn hash_chal1(
-@@ -221,6 +307,15 @@ pub fn prove<R: Relation>(inst: &R, witness: &[u8], rho: &ProveSeed) -> Vec<u8>
+@@ -221,6 +298,15 @@ pub fn prove<R: Relation>(inst: &R, witness: &[u8], rho: &ProveSeed) -> Vec<u8>
      prove_commit(inst, suffix, pending, &[])
  }
  
@@ -6388,7 +6390,7 @@ index bf40c96..cbe9926 100644
  /// The VOLE generation step of proof generation. With [`Binding::Instance`], the instance is bound
  /// to the proof at this step, as in FAEST. With [`Binding::Delayed`], it's bound in
  /// [`prove_commit`]. `witness_prefix` is the first [`Relation::witness_prefix_bytes`] of the
-@@ -290,6 +385,16 @@ pub fn prove_commit<R: Relation>(
+@@ -290,6 +376,16 @@ pub fn prove_commit<R: Relation>(
      pending: PendingProof<R>,
      chal2_binder: &[u8],
  ) -> Vec<u8> {
@@ -6405,7 +6407,7 @@ index bf40c96..cbe9926 100644
      let PendingProof { layout: p, mut proof, pv, h2, delayed_instance, mut witness, .. } = pending;
      let prefix_bytes = witness.len();
      assert_eq!(p.witness_bytes, inst.witness_bytes());
-@@ -304,39 +409,100 @@ pub fn prove_commit<R: Relation>(
+@@ -304,39 +400,100 @@ pub fn prove_commit<R: Relation>(
      }
      let chal2 = finish_chal2(h2, inst, delayed_instance, chal2_binder, corr);
  
@@ -6534,7 +6536,7 @@ index bf40c96..cbe9926 100644
      }
  }
  
-@@ -411,10 +577,33 @@ pub fn verify_commit<R: Relation>(inst: &R, pending: PendingVerification<'_, R>,
+@@ -411,10 +568,33 @@ pub fn verify_commit<R: Relation>(inst: &R, pending: PendingVerification<'_, R>,
      let qs_check = qs.verify(&vv.q_mask, qs_proof);
  
      let delta_bytes = &proof[p.off_delta..p.off_delta + 16];
@@ -6572,7 +6574,7 @@ index bf40c96..cbe9926 100644
  }
  
  #[cfg(test)]
-@@ -575,6 +764,7 @@ mod tests {
+@@ -575,6 +755,7 @@ mod tests {
          assert!(!verify(&Toy1::<Em128s>(y ^ 1, PhantomData), &proof_s));
      }
  
@@ -6580,7 +6582,7 @@ index bf40c96..cbe9926 100644
      #[test]
      fn proof_sizes() {
          // From upstream's docs/perf.md: an ACT spend proof is 17319 bytes with FAEST-EM-128f and
-@@ -632,6 +822,7 @@ mod tests {
+@@ -632,6 +813,7 @@ mod tests {
          }
      }
  
@@ -6588,7 +6590,7 @@ index bf40c96..cbe9926 100644
      struct KatCase {
          delayed_instance: bool,
          partial_witness: bool,
-@@ -640,6 +831,7 @@ mod tests {
+@@ -640,6 +822,7 @@ mod tests {
          reuse_crt_witness: bool,
      }
  
@@ -6596,7 +6598,7 @@ index bf40c96..cbe9926 100644
      const KAT_CASES: [KatCase; 7] = {
          const fn case(
              delayed_instance: bool,
-@@ -664,6 +856,7 @@ mod tests {
+@@ -664,6 +847,7 @@ mod tests {
  
      /// Prove the relation in two steps for a KAT case, and check that the proof verifies, but not with
      /// the instance bound at the wrong step or with the wrong binders.
@@ -6604,7 +6606,7 @@ index bf40c96..cbe9926 100644
      fn kat_proof<P: ParamSet, const PREFIX: usize, const REUSE: bool>(
          c: &KatCase,
          x: [u8; 16],
-@@ -695,6 +888,7 @@ mod tests {
+@@ -695,6 +879,7 @@ mod tests {
          proof
      }
  
@@ -6612,15 +6614,11 @@ index bf40c96..cbe9926 100644
      fn generate_kat() -> serde_json::Value {
          use crate::kat::{filled, hex, params_name};
          let mut cases = vec![];
-@@ -740,6 +934,11 @@ mod tests {
+@@ -740,6 +925,7 @@ mod tests {
          })
      }
  
-+    #[cfg(all(
-+        not(feature = "cipherpow"),
-+        not(feature = "keccak-1state-d32"),
-+        not(feature = "rvoleith")
-+    ))]
++    #[cfg(all(not(feature = "cipherpow"), not(feature = "keccak-1state-d32"), not(feature = "rvoleith")))]
      #[test]
      fn voleith_kat_is_generated() {
          crate::kat::check_or_regenerate("voleith_kat.json", &generate_kat(), &|key, case| {
@@ -6713,7 +6711,7 @@ index 70a94e3..c2fda22 100644
  
  /// The layout of a proof for a parameter set and witness length.
 diff --git a/src/voleith/qs.rs b/src/voleith/qs.rs
-index ef38f86..ffe9af1 100644
+index ef38f86..e7f73fb 100644
 --- a/src/voleith/qs.rs
 +++ b/src/voleith/qs.rs
 @@ -63,6 +63,71 @@ pub trait Qs {
@@ -7074,7 +7072,7 @@ index ef38f86..ffe9af1 100644
          debug_assert!(x.top.is_zero(), "unsatisfied constraint");
          let s = QS_DEGREE - D;
          for i in 0..D {
-@@ -354,6 +631,39 @@ impl Qs for Prover<'_> {
+@@ -354,6 +631,38 @@ impl Qs for Prover<'_> {
          }
          self.h.next();
      }
@@ -7091,8 +7089,7 @@ index ef38f86..ffe9af1 100644
 +        prep: &crate::circuit::uov::PreparedMacs,
 +        l: &crate::circuit::uov::Combination,
 +    ) -> PVal<2> {
-+        let s_bytes: &[u8; crate::uov::N] =
-+            self.witness[wit_off_s..wit_off_s + crate::uov::N].try_into().unwrap();
++        let s_bytes: &[u8; crate::uov::N] = self.witness[wit_off_s..wit_off_s + crate::uov::N].try_into().unwrap();
 +        let row_mac = crate::circuit::uov::eval_row_macs(map, prep, l);
 +        let row_top = crate::circuit::uov::eval_row_tops(map, s_bytes, l);
 +        let mut c0 = Wide::zero();
@@ -7114,7 +7111,7 @@ index ef38f86..ffe9af1 100644
  }
  
  // Verifier.
-@@ -485,4 +795,58 @@ impl Qs for Verifier<'_> {
+@@ -485,4 +794,58 @@ impl Qs for Verifier<'_> {
          self.h.set(0, y);
          self.h.next();
      }
@@ -7151,13 +7148,13 @@ index ef38f86..ffe9af1 100644
 +
 +    #[test]
 +    fn karatsuba_matches_schoolbook() {
-+        for &(na, nb) in &[(2usize, 2usize), (3, 3), (3, 6), (4, 4), (5, 5), (8, 8), (9, 9), (9, 18), (16, 16), (7, 11)] {
++        for &(na, nb) in &[(2usize, 2usize), (3, 3), (3, 6), (4, 4), (5, 5), (8, 8), (9, 9), (9, 18), (16, 16), (7, 11)]
++        {
 +            let a: Vec<Block> = (0..na)
 +                .map(|i| Block::from_u64((i as u64 + 1).wrapping_mul(0x9e3779b97f4a7c15), i as u64 ^ 0xa5a5))
 +                .collect();
-+            let b: Vec<Block> = (0..nb)
-+                .map(|i| Block::from_u64((i as u64 + 3).wrapping_mul(0xbf58476d1ce4e5b9), !i as u64))
-+                .collect();
++            let b: Vec<Block> =
++                (0..nb).map(|i| Block::from_u64((i as u64 + 3).wrapping_mul(0xbf58476d1ce4e5b9), !i as u64)).collect();
 +            let c = na + nb;
 +            let mut got = vec![Wide::zero(); c];
 +            let mut want = vec![Wide::zero(); c];

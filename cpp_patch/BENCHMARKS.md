@@ -11,7 +11,7 @@ All end-to-end `VOLE-IHAT`, `Unbound VOLE-IHAT`, and `VOLE-ACT` proofs, upstream
 | Compiler | Apple clang version 21.0.0 (`clang-2100.1.1.101`) |
 | Build flags | `-std=c++23 -O2 -DNDEBUG -march=armv8.2-a+crypto -mtune=native` |
 | Upstream base | `cloudflareresearch/vole-mole` commit `87af6871f49d29f9613ee893485c50566ca7d620` (`FAEST-EM-128f` and `FAEST-EM-128s`) |
-| Patch SHA-256 | `cdd96f948c540f26c3404e96ef148d7f67dcf5116fe6428bd1b39b44cb895057` (`vole_mole_gadgets_cipherpow.patch`) |
+| Patch SHA-256 | `cd3bd5cbc770c6cbe5d3c50e55aaee3bc23b875c8a99c81b7cd6286c8d249d54` (`vole_mole_gadgets_cipherpow.patch`, `clang-format`-clean and re-tested in `cpp_tests_and_adv.json`; pre-format benchmarked patch `cdd96f948c540f26c3404e96ef148d7f67dcf5116fe6428bd1b39b44cb895057`) |
 | Driver SHA-256 | `7e83f8dcdad61d04a4d856e893c6c0a713cd536b01b2cff383c3a56bb7873e2d` (`bench_mole.cpp`) |
 | Scheduling and clock | Single-threaded P-core QoS (`QOS_CLASS_USER_INTERACTIVE`), timed via `CLOCK_THREAD_CPUTIME_ID` |
 | Pairing protocol | 5 interleaved 5-variant rounds x 15 timed iterations (`75` samples/variant, 3 warmups/round, cyclic order rotation) |

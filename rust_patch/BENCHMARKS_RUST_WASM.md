@@ -18,7 +18,7 @@ Implemented Cargo features and v2 architectural improvements cover the full VOLE
 | CPU / OS | Apple M2 / Darwin 25.6.0 (`arm64`) | Apple M2 / Darwin 25.6.0 (`arm64`) |
 | Compiler / Runtime | `rustc 1.99.0 (b940084d7 2026-09-28)`, release LTO | `wasm32-unknown-unknown` LTO (scalar & `+simd128`) on Node.js `v24.18.0` (V8 `13.6.233.17-node.50`) |
 | Upstream Base | Pristine `vole-mole-rs` `21bf06705c68421987b7180bbfcd6e8ddb9d69bb` | Same pinned pristine base and patch |
-| Patch SHA-256 | `68eff869ac459ff9aeb7fb94ac71a563132f0d6d6a8d2016a60ad55f8c2c62a4` | Same patch |
+| Patch SHA-256 | `9fb46d953a8a767705b9cef66b46b1e454d22d94ec5642cd6739c9e4b5ccc59f` (`rustfmt`-clean, re-tested in `rust_tests_and_adv.json`; pre-format benchmarked patch `68eff869ac459ff9aeb7fb94ac71a563132f0d6d6a8d2016a60ad55f8c2c62a4`, differing only by `cargo fmt` whitespace and `src/lib.rs:57` comment) | Same patch |
 | Test Provenance | `rust_patch/rust_tests_and_adv.json` (`RUSTFLAGS="-D warnings"`, 13 matrices, `964` passed, `0` failed, `13` ignored `uov_bench`, `0` warnings) | `rust_patch/benchmarks_wasm_v8.json` (4 V8 audit modules, 100% PASS) |
 | Clock & Power State | `QOS_CLASS_USER_INTERACTIVE` + `CLOCK_THREAD_CPUTIME_ID`, `macos_lowpowermode = 1` recorded in JSON; 3 cyclic rounds x 10 iters (5 iters for `N = 256` baseline and `tau = 9`) | `perf_hooks` `performance.now()`, `macos_lowpowermode = 1` recorded in JSON; 3 cyclic rounds x 10 fast / 5 slow / 3 ultra timed iters |
 
@@ -49,7 +49,7 @@ Timings, expanded map payloads (`P12 + N * P3`, excluding `32N` digests, contain
 | :--- | ---: | ---: | ---: | ---: | ---: | :--- | :--- | :--- | :--- |
 | `upstream_128f_pristine` (`21bf0670`) | 64 | 19.62 MiB | 10.79 ms | 12,498 | 17,383 | 16.50 ms (1.00x) | 14.46 ms (1.00x) | 2.36 ms (1.00x) | 1.59 ms (1.00x) |
 | `upstream_128f_pristine_n256` (`21bf0670`) | 256 | 78.45 MiB | 42.81 ms | 12,906 | 17,383 | 60.97 ms (1.00x) | 54.80 ms (1.00x) | 2.45 ms (1.00x) | 1.62 ms (1.00x) |
-| `v2_0wire_indep_128f` (Win #1 + `combine_ct`, indep.) | 64 | 19.62 MiB | 10.52 ms | 12,498 (0.0%) | 17,383 (0.0%) | 17.71 ms (0.93x) | 13.94 ms (1.03x) | 2.36 ms (0.99x) | 1.59 ms (1.00x) |
+| `v2_0wire_indep_128f` (0-wire arith. + `combine_ct`, indep.) | 64 | 19.62 MiB | 10.52 ms | 12,498 (0.0%) | 17,383 (0.0%) | 17.71 ms (0.93x) | 13.94 ms (1.03x) | 2.36 ms (0.99x) | 1.59 ms (1.00x) |
 | **`v2_0wire_shared_128f` (0-wire + shared)** | **64** | **3.11 MiB** | **6.22 ms** | **12,498 (0.0%)** | **17,383 (0.0%)** | **4.59 ms (3.59x)** | **3.06 ms (4.72x)** | **2.37 ms (0.99x)** | **1.58 ms (1.00x)** |
 | **`v2_0wire_shared_128f_n256` (0-wire + shared)** | **256** | **11.64 MiB** | **25.33 ms** | **12,906 (0.0%)** | **17,383 (0.0%)** | **13.19 ms (4.62x)** | **8.78 ms (6.24x)** | **2.39 ms (1.02x)** | **1.58 ms (1.02x)** |
 | `128f_hardened_ov_ip2` (v1 hardened, indep.) | 64 | 20.28 MiB | 10.79 ms | 12,413 (-0.6%) | 17,179 (-1.1%) | 18.10 ms (0.91x) | 14.34 ms (1.00x) | 2.33 ms (1.01x) | 1.59 ms (1.00x) |

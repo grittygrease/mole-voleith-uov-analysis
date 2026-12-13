@@ -95,11 +95,18 @@ def main() -> None:
     assert s4_doubling_wit_max_d9 - act_wit_bytes == 43
     assert abs(act_factor - 1.77837587) < 1e-6
     assert mayo2_hard_act_wit == 944 and mayo2_hard_act_wit > s4_doubling_wit_max_d9
+    d32_deg = 32
+    act_d32_ip2_wit = act_wit_bytes - (act_spec.keccak_evals * 100) - (act_spec.carry_bytes - 2) + 2
+    act_d32_ip2_ell_prime = act_d32_ip2_wit * 8 + (d32_deg - 1)
+    act_d32_ip2_factor = 1.0 + ((act_d32_ip2_ell_prime - 1) ** 5) / float(1 << 64)
+    assert act_d32_ip2_wit == 535 and act_d32_ip2_ell_prime == 4311
+    assert act_d32_ip2_ell_prime <= s4_doubling_ell_max and act_d32_ip2_factor < 1.081
     print(
         f"\n[INFO] FAEST v3 Lemma 4.6: stated condition ell' <= 4,096 b (511 B whole witness at d=9); "
         f"derived d=9 error-doubling crossover ell' <= 7,132 b (890 B witness). "
-        f"VOLE-ACT spend (847 B, ell'=6,784 b, factor={act_factor:.5f}) sits 43 B below 890 B "
-        f"(MAYO2-hard 944 B exceeds it)."
+        f"VOLE-ACT spend (847 B, ell'=6,784 b, factor={act_factor:.5f}) sits 43 B below 890 B; "
+        f"single-state d=32 ov-Ip+2 (535 B, ell'={act_d32_ip2_ell_prime} b, factor={act_d32_ip2_factor:.5f}) "
+        f"sits well below error-doubling (MAYO2-hard 944 B exceeds it)."
     )
 
     print("\n" + "=" * 88)

@@ -98,11 +98,12 @@ def evalQuad (n : Nat) (c : Nat → Nat → R) (x : Nat → R) : R :=
 def polar (P : (Nat → R) → R) (x y : Nat → R) : R :=
   add (add (P (vecAdd x y)) (P x)) (P y)
 
-/-- Fundamental Lemma (Characteristic-2 Alternating Polar Form):
-    For any map `P` with `P(0) = 0`, its polar form is symmetric and strictly
-    alternating (`B_P(x, x) = 0`). This alternating 2-form structure is the
-    exact algebraic prerequisite for exterior-algebra and divided-power wedge
-    attacks (Merz-Ran 2026/2181, Li-Tao 2026/2272). -/
+/-- Fundamental Lemma (Characteristic-2 Polar Symmetry and Zero Diagonal):
+    For any map `P` with `P(0) = 0`, its polar form is symmetric (`polar P x y = polar P y x`)
+    and vanishes on the diagonal (`polar P x x = 0`). When `P` is quadratic (proved separately
+    below via `evalQuad` expansion), `polar P` is additionally bilinear, giving the alternating
+    2-form prerequisite for exterior-algebra and divided-power wedge attacks
+    (Merz-Ran 2026/2181, Li-Tao 2026/2272). -/
 theorem polar_self_zero (P : (Nat → R) → R) (h0 : P vecZero = zero) (x : Nat → R) :
     polar P x x = zero := by
   have hxx : vecAdd x x = vecZero := by
