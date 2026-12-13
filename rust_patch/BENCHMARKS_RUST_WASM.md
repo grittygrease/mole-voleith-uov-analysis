@@ -1,15 +1,16 @@
 # Pure-Rust (`vole-mole-rs`) and WebAssembly Benchmarks and Adversarial Audit
 
-This patch extends pinned upstream `Moderation-of-unLinkable-Endorsements/vole-mole-rs` (`21bf06705c68421987b7180bbfcd6e8ddb9d69bb`). It compiles cleanly with zero warnings under `-D warnings` to native `aarch64` (ARMv8 Crypto AES and NEON) and `wasm32-unknown-unknown` (both scalar and `+simd128` using pure-Rust constant-time software AES, Keccak, and a register-only `u8x16_swizzle` GF(256) backend). All WebAssembly audits and paired benchmarks execute directly on Node.js `v24.18.0` running V8 `13.6.233.17-node.50`, compared directly against pristine unpatched upstream `21bf0670`.
+This patch extends pinned upstream `vole-mole-rs` at commit `21bf0670` across native `aarch64` and compiled `wasm32-unknown-unknown`, evaluated directly against the unpatched baseline. Section 1 records exact toolchain versions, patch hashes, and power-state provenance.
 
-Implemented Cargo features and v2 architectural improvements cover the full VOLEitH stack:
-- **Zero-wire-change speedups (always enabled in patched crate):** 3-mul Karatsuba $\mathbb{F}_{2^{128}}$ `Wide::mul` and `Wide::reduce` on portable/WASM targets, lazy per-row `Wide::add_mul` inside `src/circuit/uov.rs` (`60x` fewer modular reductions), SIMD prover `eval_row_tops` with constant-time `Combination::combine_ct` (traversing `self.l[0..M]` linearly via branchless `subtle::Choice` masking with zero secret-dependent table lookups, reserving `Combination::combine` strictly for public `pk` bytes), and a register-only `wasm32 +simd128` `u8x16_swizzle` GF(256) multiply-add backend.
-- **Shared-seed `AnchorSet` (`AnchorSet::from_shared_seed_p3s`, `from_shared_seed_keys`):** Factors out a single shared $(P_1, P_2)$ across all $N$ anchors via the exact QuickSilver identity $\sum_u \chi_u(X)\cdot(L(P_{12}(s)) + L(P_{3,u}(s))) = (\sum_u \chi_u(X))\cdot L(P_{12}(s)) + \sum_u \chi_u(X)\cdot L(P_{3,u}(s))$. Proofs are byte-for-byte identical to unfactored `AnchorSet` across all $N \ge 1$, while expanded map payload (`P12 + N * P3`, excluding `32N` digests and container overhead) drops `6.31x` at $N = 64$ (`19.62 MiB` to `3.11 MiB`) and `6.74x` at $N = 256$ (`78.45 MiB` to `11.64 MiB`).
-- **`keccak-1state-d32` (implies `cipherpow`):** Single-state degree-32 `Keccak-p[800, 12]` (`{{5, 3}} + 4`, committing only state `s8`, removing 300 witness bytes on `VOLE-ACT` and 200 on `VOLE-IHAT`), paired with specialized zero-intermediate-reduction Karatsuba QuickSilver (`2x2` through `16x16`), public-structure skipping in `Hashers::flush` (`93.75%` of degree-2 streams skipped), 35-mask CRT-VOLE (`u64` gate hashes), and mandatory Rivain Configuration 2 `w + 6` (`128.58` bits Theorem 1 soundness).
-- **`em128s`, `em128mole10`, `em128mole9`, and wire profile `VERSION`:** Adds `FAEST-EM-128s` ($\tau = 11$) plus MOLE-tuned $\tau = 10$ ($\Delta = 120, k = 12, T_{\text{open}} = 104$) and $\tau = 9$ ($\Delta = 122, 5 \times 14 + 4 \times 13, T_{\text{open}} = 108$) CRT-VOLE tables. `wire_profile_version()` keeps upstream `VERSION = 0` (`act`) and `1` (`ihat`) on default builds while assigning a unique version byte in `100..=242` to every non-default wire profile.
-- **Proved v2 Cargo presets (32-byte One-Tree BAVC leaves, zero new assumptions):** `mole-v2-fast` (`128f`), `mole-v2-compact` (`128s`), and `mole-v2-ultra` (`em128mole9`), each bundling `cipherpow, degree9-gadgets, keccak-1state-d32, ov-ip-plus-2`.
-- **Experimental opt-in `rvoleith` (`mole-v2-fast-rvoleith-exp`, `mole-v2-compact-rvoleith-exp`):** Truncates BAVC leaf commitments to 16 bytes with unique per-leaf domain-separated tweaks (`leaf_pos >= first_leaf`) and unchanged 32-byte root commitment, inspired by Kim-Lee-Son `ePrint 2025/1077` (ACM CCS 2026, pp. 4372–4386). Because Kim-Lee-Son §§4.3–4.5 proves GGM forests and explicitly leaves One-Tree BAVC combination as future work, `rvoleith` is excluded from all proved release presets and labeled experimental throughout.
-- **Beullens free UOV compression (`src/uov/beullens.rs`):** Separately compiled single-key Beullens Algorithm 2 compression across `ov-Ip/+2/+4` using constant-time field arithmetic and SIMD $V \times V$ Gaussian elimination per attempt, with variable-time rejection sampling on singular matrices.
+Implemented Cargo features and v2 architectural improvements span the full VOLEitH stack.
+
+- **Zero-wire-change speedups:** Always enabled in the patched crate, adding 3-mul Karatsuba $\mathbb{F}_{2^{128}}$ arithmetic on portable targets and lazy per-row `Wide::add_mul` in `src/circuit/uov.rs` for `60x` fewer reductions. Prover `eval_row_tops` pairs with branchless constant-time `Combination::combine_ct` over `self.l[0..M]`, reserving `Combination::combine` strictly for public `pk` bytes. A register-only `wasm32 +simd128` `u8x16_swizzle` backend accelerates GF(256) evaluation in WebAssembly.
+- **Shared-seed `AnchorSet`:** `AnchorSet::from_shared_seed_p3s` and `from_shared_seed_keys` factor one shared $(P_1, P_2)$ across all $N$ anchors via $\sum_u \chi_u(X)\cdot(L(P_{12}(s)) + L(P_{3,u}(s))) = (\sum_u \chi_u(X))\cdot L(P_{12}(s)) + \sum_u \chi_u(X)\cdot L(P_{3,u}(s))$. Proofs stay byte-for-byte identical across all $N \ge 1$, while expanded map payload drops `6.31x` at $N = 64$ and `6.74x` at $N = 256$.
+- **`keccak-1state-d32`:** Implies `cipherpow` and commits only state `s8` in `Keccak-p[800, 12]` via `{{5, 3}} + 4`, removing 300 witness bytes on `VOLE-ACT` and 200 on `VOLE-IHAT`. It pairs specialized zero-intermediate-reduction Karatsuba QuickSilver from `2x2` through `16x16`, public-structure flush skipping across `93.75%` of degree-2 streams, 35-mask `u64` CRT-VOLE, and mandatory Rivain Configuration 2 `w + 6` at `128.58` bits Theorem 1 soundness.
+- **`em128s`, `em128mole10`, `em128mole9`, and wire `VERSION`:** Adds `FAEST-EM-128s` at $\tau = 11$ plus MOLE-tuned schedules `em128mole10` ($\tau = 10, \Delta = 120, k = 12, T_{\text{open}} = 104$) and `em128mole9` ($\tau = 9, \Delta = 122, 5 \times 14 + 4 \times 13, T_{\text{open}} = 108$). The `wire_profile_version()` helper keeps upstream defaults `0` for `act` and `1` for `ihat`, assigning unique bytes in `100..=242` to non-default profiles.
+- **Proved v2 Cargo presets:** `mole-v2-fast`, `mole-v2-compact`, and `mole-v2-ultra` target `128f`, `128s`, and `em128mole9` with unchanged 32-byte One-Tree BAVC leaves and zero new assumptions. Each preset bundles `cipherpow`, `degree9-gadgets`, `keccak-1state-d32`, and `ov-ip-plus-2`.
+- **Experimental opt-in `rvoleith`:** `mole-v2-fast-rvoleith-exp` and `mole-v2-compact-rvoleith-exp` truncate BAVC leaf commitments to 16 bytes with per-leaf tweaks `leaf_pos >= first_leaf` and an unchanged 32-byte root, inspired by Kim-Lee-Son `ePrint 2025/1077`. Because Kim-Lee-Son §§4.3–4.5 proves GGM forests and leaves One-Tree BAVC as future work, `rvoleith` is excluded from all proved presets.
+- **Beullens free UOV compression:** `src/uov/beullens.rs` implements separately compiled single-key Beullens Algorithm 2 compression across `ov-Ip`, `ov-Ip+2`, and `ov-Ip+4`; Section 5 details its timing properties and measurements.
 
 ## 1. Testbed and Provenance
 
@@ -18,34 +19,33 @@ Implemented Cargo features and v2 architectural improvements cover the full VOLE
 | CPU / OS | Apple M2 / Darwin 25.6.0 (`arm64`) | Apple M2 / Darwin 25.6.0 (`arm64`) |
 | Compiler / Runtime | `rustc 1.99.0 (b940084d7 2026-09-28)`, release LTO | `wasm32-unknown-unknown` LTO (scalar & `+simd128`) on Node.js `v24.18.0` (V8 `13.6.233.17-node.50`) |
 | Upstream Base | Pristine `vole-mole-rs` `21bf06705c68421987b7180bbfcd6e8ddb9d69bb` | Same pinned pristine base and patch |
-| Patch SHA-256 | `9fb46d953a8a767705b9cef66b46b1e454d22d94ec5642cd6739c9e4b5ccc59f` (`rustfmt`-clean, re-tested in `rust_tests_and_adv.json`; pre-format benchmarked patch `68eff869ac459ff9aeb7fb94ac71a563132f0d6d6a8d2016a60ad55f8c2c62a4`, differing only by `cargo fmt` whitespace and `src/lib.rs:57` comment) | Same patch |
-| Test Provenance | `rust_patch/rust_tests_and_adv.json` (`RUSTFLAGS="-D warnings"`, 13 matrices, `964` passed, `0` failed, `13` ignored `uov_bench`, `0` warnings) | `rust_patch/benchmarks_wasm_v8.json` (4 V8 audit modules, 100% PASS) |
-| Clock & Power State | `QOS_CLASS_USER_INTERACTIVE` + `CLOCK_THREAD_CPUTIME_ID`, `macos_lowpowermode = 1` recorded in JSON; 3 cyclic rounds x 10 iters (5 iters for `N = 256` baseline and `tau = 9`) | `perf_hooks` `performance.now()`, `macos_lowpowermode = 1` recorded in JSON; 3 cyclic rounds x 10 fast / 5 slow / 3 ultra timed iters |
+| Patch SHA-256 | `9fb46d953a8a767705b9cef66b46b1e454d22d94ec5642cd6739c9e4b5ccc59f` (`benchmarked at 68eff869...; formatted at 9fb46d95...`) | Same patch |
+| Test Provenance | `rust_patch/rust_tests_and_adv.json` (`13` Cargo feature matrices, `RUSTFLAGS="-D warnings"`) | `rust_patch/benchmarks_wasm_v8.json` (4 V8 audit modules, 100% PASS) |
+| Clock & Power State | `QOS_CLASS_USER_INTERACTIVE` + `CLOCK_THREAD_CPUTIME_ID`, `macos_lowpowermode = 1` recorded in JSON; 3 cyclic rounds x 10 iters (5 iters for `N = 256` baseline and `tau = 9`) | `perf_hooks` `performance.now()`, same logged power state; 3 cyclic rounds x 10 fast / 5 slow / 3 ultra timed iters |
 
 ## 2. Adversarial Security Suite Results (Native Rust and V8 WebAssembly)
 
-The suite in `src/adversarial.rs` uses a malicious prover hook (`voleith::prove_malicious`) to forge wire-valid proofs from invalid witnesses across all protocol components, including shared-seed rogue-anchor attacks, degree-32 `Keccak-p[800, 12]` constraints, Rivain Configuration 2 `w + 4` / `w + 6` grinding, and both proved 32-byte and experimental 16-byte leaf commitments.
+The suite in `src/adversarial.rs` uses `voleith::prove_malicious` to forge wire-valid proofs from invalid witnesses across all protocol components. Coverage spans shared-seed rogue-anchor attacks, degree-32 `Keccak-p[800, 12]` constraints, Rivain Configuration 2 `w + 4` and `w + 6` grinding, and both proved 32-byte and experimental 16-byte leaf commitments.
 
 | Execution Target & Build | Status | Beullens Keys / Neg. Checks | `ACT` Honest / Forgeries Rej | `IHAT` Regimes / Forgeries Rej | Live AES Audit (PRG + Grind / `H1` Bind / Attacks Rej) | Strided Wire Mutations Rej |
 | :--- | :--- | ---: | ---: | ---: | :--- | ---: |
-| Native Rust (13 matrices, `-D warnings`, `rust_tests_and_adv.json`) | **PASS** (`964` pass, `0` fail, `13` ign, `0` warn) | 16 / 15 | 5 / 24 | 7 (`N=1..150`) / 63–79 | 0 violations across all PRG + CipherPoW calls / 1,000 `H1` / 21 | 303–305 |
+| Native Rust (13 matrices, `-D warnings`, `rust_tests_and_adv.json`) | **PASS** (see §1) | 16 / 15 | 5 / 24 | 7 (`N=1..150`) / 63–79 | 0 violations across all PRG + CipherPoW calls / 1,000 `H1` / 21 | 303–305 |
 | V8 WASM `default_128f_ov_ip` (`1,467.5 KiB`, scalar) | **PASS** (`92.8 s`) | 4 / 15 | 5 / 24 | 7 (`N=1..150`) / 63 | N/A (SHAKE baseline) | 303 |
 | V8 WASM `hardened_128f_ov_ip2` (`2,083.2 KiB`, scalar) | **PASS** (`74.9 s`) | 4 / 15 | 5 / 24 | 7 (`N=1..150`) / 79 | `128,382` PRG + `5,123` grind (0 viol.) / 1,000 `H1` / 21 | 303 |
 | V8 WASM `mole_v2_fast_simd` (`1,854.2 KiB`, `+simd128`, proved 32B) | **PASS** (`56.2 s`) | 4 / 15 | 5 / 24 | 7 (`N=1..150`) / 79 | `109,956` PRG + `151,219` grind (0 viol.) / 1,000 `H1` / 21 | 303 |
 | V8 WASM `mole_v2_compact_rvoleith_exp_simd` (`1,855.7 KiB`, `+simd128`, exp 16B) | **PASS** (`270.3 s`) | 4 / 15 | 5 / 24 | 7 (`N=1..150`) / 79 | `951,766` PRG + `747,787` grind (0 viol.) / 1,000 `H1` / 21 | 305 |
 
-Every target verified five attack classes end to end:
+Every target verified four attack classes end to end:
 1. **ACT credit wraparound:** Rejected mod-$2^{64}$ credit inflation, reverse overflow, every carry-bit flip across both carry bytes, and refund inflation, while accepting five honest 65-bit overflow transitions.
-2. **IHAT selector, shared-seed, and multishow forgeries:** Rejected unused padding bits across 6-bit, 7-bit, and two-layer hybrid selectors, out-of-range anchor indices, zero-hot and multi-hot outer chunks, rogue issuers both outside and inside shared-seed anchor sets, forged show indices, and cross-context replays. Unit tests confirm byte-for-byte identical proofs between unfactored and shared-seed `AnchorSet` across `N in {1, 3, 63, 64, 65, 128, 129}`, plus 1,000-trial exact equivalence between `Combination::combine_ct` and `Combination::combine`.
-3. **CipherPoW domain separation and binding:** Live thread-local AES monitoring recorded zero plaintext or key-selector violations across `1,190,104` PRG/BAVC AES calls and `904,129` CipherPoW grinding calls in V8 WebAssembly (`w + 4` and `w + 6`), plus 1,000 fixed-XOR `H1(c0 || c1)` checks and 21 explicit attacks per module.
-4. **Degree-32 Karatsuba, CRT-VOLE, and leaf integrity:** Verified bit-for-bit equivalence between specialized Karatsuba and schoolbook polynomial multiplication, sampled CRT-VOLE reconstruction checks across three witness lengths (`[16, 256, 550]`) covering all active `DELTA_BITS` (including bits `120–121` on `em128mole9`), and 100% rejection across 303–305 adaptive-stride wire mutations (covering both 32-byte and experimental 16-byte leaf commitments) and truncations.
-5. **Beullens UOV compression:** Verified oil-space isotropy, bit-exact expansion, `from_beullens_secret_bytes()` reload, non-Beullens key rejection, injected rank-deficiency handling, and tamper rejection.
+2. **IHAT selector, shared-seed, and multishow forgeries:** Rejected unused padding bits across 6-bit, 7-bit, and hybrid selectors, out-of-range anchor indices, malformed outer chunks, rogue issuers inside and outside shared-seed sets, forged show indices, and cross-context replays. Unit tests also verify 1,000-trial exact equivalence between `combine_ct` and `combine`.
+3. **Degree-32 Karatsuba, CRT-VOLE, CipherPoW, and leaf integrity:** Verified bit-for-bit Karatsuba-vs-schoolbook equivalence and sampled CRT-VOLE reconstruction across witness lengths `16`, `256`, and `550`, covering bits `120–121` on `em128mole9`. Live AES domain-separation and `H1` binding checks in the table above passed alongside 100% rejection across adaptive-stride wire mutations and truncations.
+4. **Beullens UOV compression:** Verified oil-space isotropy, bit-exact expansion, `from_beullens_secret_bytes()` reload, non-Beullens key rejection, injected rank-deficiency handling, and tamper rejection.
 
 ## 3. Native Rust Paired Apple M2 Benchmarks
 
-Timings, expanded map payloads (`P12 + N * P3`, excluding `32N` digests, container overhead, and benchmark-retained secret keys), and binary sizes are ceiled outward (`ceil`); speedup ratios (`vs 128f` pristine upstream at matched $N$) and percentage reductions are floored outward (`floor`). Raw samples live in `rust_patch/benchmarks_rust_native.json`.
+Timings, binary sizes, and expanded map payloads `P12 + N * P3`, excluding `32N` digests, container overhead, and benchmark-retained secret keys, ceil outward. Speedup ratios against pristine `128f` upstream at matched $N$ and percentage reductions floor outward; raw samples live in `rust_patch/benchmarks_rust_native.json`.
 
-| Native Rust Variant (Apple M2, `lowpowermode=1`) | $N$ | Map Payload | Expand | `IHAT` Req (B) | `ACT` Req (B) | `IHAT` Prove (vs Up) | `IHAT` Verify (vs Up) | `ACT` Prove (vs Up) | `ACT` Verify (vs Up) |
+| Native Rust Variant (Apple M2) | $N$ | Map Payload | Expand | `IHAT` Req (B) | `ACT` Req (B) | `IHAT` Prove (vs Up) | `IHAT` Verify (vs Up) | `ACT` Prove (vs Up) | `ACT` Verify (vs Up) |
 | :--- | ---: | ---: | ---: | ---: | ---: | :--- | :--- | :--- | :--- |
 | `upstream_128f_pristine` (`21bf0670`) | 64 | 19.62 MiB | 10.79 ms | 12,498 | 17,383 | 16.50 ms (1.00x) | 14.46 ms (1.00x) | 2.36 ms (1.00x) | 1.59 ms (1.00x) |
 | `upstream_128f_pristine_n256` (`21bf0670`) | 256 | 78.45 MiB | 42.81 ms | 12,906 | 17,383 | 60.97 ms (1.00x) | 54.80 ms (1.00x) | 2.45 ms (1.00x) | 1.62 ms (1.00x) |
@@ -64,11 +64,11 @@ Timings, expanded map payloads (`P12 + N * P3`, excluding `32N` digests, contain
 | `v2_fast_rvoleith_exp` (`[Exp.]` 16B leaves) | 64 | 3.12 MiB | 6.25 ms | 10,006 (-19.9%) | 13,072 (-24.8%) | 6.50 ms (2.54x) | 2.87 ms (5.03x) | 5.22 ms (0.45x) | 1.31 ms (1.21x) |
 | `v2_compact_rvoleith_exp` (`[Exp.]` 16B leaves) | 64 | 3.12 MiB | 6.26 ms | 7,736 (-38.1%) | 9,734 (-44.0%) | 9.28 ms (1.77x) | 5.31 ms (2.72x) | 8.48 ms (0.27x) | 4.30 ms (0.36x) |
 
-Compared against `128s_baseline_ov_ip`, proved `v2_compact_128s` cuts `VOLE-ACT` by `17.9%` and `VOLE-IHAT` by `11.1%` while accelerating `IHAT` proving (`2.14x`), `IHAT` verification (`3.00x`), and `ACT` verification (`1.21x`). Replacing the secret-indexed lookup table in `eval_row_tops` with constant-time `combine_ct` adds a small cost when evaluating 64 independent full maps (`v2_0wire_indep_128f`), which vanishes once shared-seed factoring evaluates `(P1, P2)` once. Experimental One-Tree `rvoleith` saves another `176–272 B` and trims `128s` latency modestly pending a dedicated One-Tree VSC proof.
+Replacing the secret-indexed lookup table in `eval_row_tops` with constant-time `combine_ct` adds a small cost across 64 independent full maps on `v2_0wire_indep_128f`, which disappears once shared-seed factoring evaluates `(P1, P2)` once. Against `128s_baseline_ov_ip`, proved `v2_compact_128s` cuts `VOLE-ACT` by `17.9%` and `VOLE-IHAT` by `11.1%` while running `2.14x` faster on `IHAT` prove, `3.00x` on `IHAT` verify, and `1.21x` on `ACT` verify.
 
 ## 4. Real WebAssembly Paired V8 Benchmarks
 
-Raw samples live in `rust_patch/benchmarks_wasm_v8.json`. Every v2 build uses `-C target-feature=+simd128` (baseline WebAssembly SIMD supported across all current browsers and Node.js V8).
+Raw samples live in `rust_patch/benchmarks_wasm_v8.json`. Every v2 build enables `-C target-feature=+simd128`.
 
 | V8 WebAssembly Variant (`.wasm` Size) | $N$ | Map Payload | `IHAT` Req (B) | `ACT` Req (B) | `IHAT` Prove (vs Up) | `IHAT` Verify (vs Up) | `ACT` Prove (vs Up) | `ACT` Verify (vs Up) |
 | :--- | ---: | ---: | ---: | ---: | :--- | :--- | :--- | :--- |
@@ -88,11 +88,11 @@ Raw samples live in `rust_patch/benchmarks_wasm_v8.json`. Every v2 build uses `-
 | `v2_fast_rvoleith_exp_simd` (`1,730.5 KiB`, `[Exp.]`) | 64 | 3.12 MiB | 10,006 (-19.9%) | 13,072 (-24.8%) | 105.90 ms (1.98x) | 53.99 ms (2.19x) | 130.05 ms (0.80x) | 59.19 ms (1.34x) |
 | `v2_compact_rvoleith_exp_simd` (`1,729.9 KiB`, `[Exp.]`) | 64 | 3.12 MiB | 7,736 (-38.1%) | 9,734 (-44.0%) | 456.24 ms (0.45x) | 384.51 ms (0.30x) | 597.73 ms (0.17x) | 504.50 ms (0.15x) |
 
-Two WebAssembly takeaways follow from the table above. First, proved `v2_fast_128f_simd` shrinks both protocols sharply while accelerating `IHAT` proving, `IHAT` verification, and `ACT` verification via shared-seed factoring, `wasm32 +simd128`, and Karatsuba QuickSilver, adding only `28.09 ms` (`+26.8%`) to browser `ACT` proving. Second, proved `v2_compact_128s_simd` beats scalar `128s_baseline_ov_ip` across all four V8 operations (`1.37x` / `1.36x` on `IHAT`, `1.12x` / `1.25x` on `ACT`) while pushing `VOLE-ACT` below 10 KB without relying on unproved 16-byte leaves. By contrast, `v2_ultra_tau9_simd` crosses two seconds in V8 and targets native or mobile deployments.
+Against scalar `128s_baseline_ov_ip`, proved `v2_compact_128s_simd` runs `1.37x` and `1.36x` faster on `IHAT` and `1.12x` and `1.25x` faster on `ACT`.
 
 ## 5. Beullens Free UOV Compression Measurements (Single-Key / Independent-Seed)
 
-Beullens keygen uses constant-time field arithmetic and Gaussian elimination per attempt with variable-time rejection sampling on singular matrices (`30` native keygen / `45` native expand samples; `15` V8 keygen / `30` V8 expand samples). PK reduction percentages are floored outward (`floor`); timings and timing ratios are ceiled outward (`ceil`).
+Beullens keygen uses constant-time field arithmetic and SIMD $V \times V$ Gaussian elimination per attempt, with variable-time rejection sampling on singular matrices. Measurements span 30 native keygen and 45 native expand samples, plus 15 V8 keygen and 30 V8 expand samples; PK reductions floor outward, and timings and ratios ceil outward.
 
 | UOV Set | Standard `pkc` (B) | Beullens `pkc` (B) | Compact `sk` (B) | Native Std Keygen | Native Beullens Keygen | Native Expand | V8 WASM Scalar Keygen (Std / Beullens / Expand) | V8 WASM `+simd128` Keygen (Std / Beullens / Expand) |
 | :--- | ---: | ---: | ---: | ---: | ---: | ---: | :--- | :--- |
@@ -100,7 +100,7 @@ Beullens keygen uses constant-time field arithmetic and Gaussian elimination per
 | `ov-Ip+2` (`V=76`) | 46,591 | **43,278** (-7.11%) | 3,452 | 0.75 ms | 0.88 ms (1.18x) | 0.15 ms | 37.40 / 39.31 (1.06x) / 2.24 ms | **4.81 / 5.01 (1.05x) / 2.28 ms** |
 | `ov-Ip+4` (`V=78`) | 46,591 | **43,192** (-7.29%) | 3,542 | 0.78 ms | 0.91 ms (1.17x) | 0.15 ms | N/A | N/A |
 
-Enabling `wasm32 +simd128` with our register-only `u8x16_swizzle` GF(256) backend accelerates V8 WebAssembly standard UOV key generation `7.78x` and Beullens compressed key generation `7.85x`, replacing scalar bytewise multiplications across the $V \times V$ elimination loop with 16-lane vector shuffles. Combined shared-seed plus per-anchor domain-separated Beullens key generation (`H(pk_seed || anchor_id_u)`) is not yet implemented in this patch.
+Replacing scalar bytewise multiplications across the $V \times V$ elimination loop with 16-lane `u8x16_swizzle` shuffles accelerates V8 standard keygen `7.78x` and Beullens keygen `7.85x`. Combined shared-seed plus per-anchor domain-separated Beullens key generation via `H(pk_seed || anchor_id_u)` is not yet implemented in this patch.
 
 ## 6. One-Command Reproduction
 
