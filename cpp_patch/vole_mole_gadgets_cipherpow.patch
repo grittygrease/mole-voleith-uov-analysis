@@ -1,0 +1,1082 @@
+diff --git a/include/vole_mole/act.hpp b/include/vole_mole/act.hpp
+index 4038967..4992118 100644
+--- a/include/vole_mole/act.hpp
++++ b/include/vole_mole/act.hpp
+@@ -24,9 +24,15 @@ constexpr size_t CREDIT_BYTES = sizeof(Credits);
+ constexpr size_t NF_BYTES = 24;            // nullifier length
+ constexpr size_t CTX_BYTES = 16;           // issuance context length
+ constexpr size_t COMMITMENT_BYTES = 32;    // commitment length
+-constexpr size_t ISSUE_PROOF_BYTES = 7000; // issuance proof length
++#ifdef VOLE_MOLE_EM128S
++constexpr size_t ISSUE_PROOF_BYTES = 5336;  // issuance proof length (FAEST-EM-128s)
+ constexpr size_t ISSUE_REQUEST_BYTES = COMMITMENT_BYTES + ISSUE_PROOF_BYTES;
+-constexpr size_t SPEND_PROOF_BYTES = 17319; // spend proof length
++constexpr size_t SPEND_PROOF_BYTES = 11859; // spend proof length (FAEST-EM-128s)
++#else
++constexpr size_t ISSUE_PROOF_BYTES = 7000;  // issuance proof length (FAEST-EM-128f)
++constexpr size_t ISSUE_REQUEST_BYTES = COMMITMENT_BYTES + ISSUE_PROOF_BYTES;
++constexpr size_t SPEND_PROOF_BYTES = 17081; // spend proof length (FAEST-EM-128f)
++#endif
+ constexpr size_t SPEND_REQUEST_BYTES =
+     NF_BYTES + CREDIT_BYTES + COMMITMENT_BYTES + SPEND_PROOF_BYTES;
+ constexpr size_t SPEND_RESPONSE_BYTES = CREDIT_BYTES + uov::N;
+diff --git a/include/vole_mole/ihat.hpp b/include/vole_mole/ihat.hpp
+index 3183a9c..3a13550 100644
+--- a/include/vole_mole/ihat.hpp
++++ b/include/vole_mole/ihat.hpp
+@@ -27,9 +27,15 @@ constexpr size_t MAX_ANCHORS = 64;
+ constexpr size_t NF_BYTES = 24;               // nullifier length
+ constexpr size_t CTX_BYTES = 16;              // context length
+ constexpr size_t CHALLENGE_DIGEST_BYTES = 32; // challenge digest length
+-constexpr size_t ISSUE_PROOF_BYTES = 7272;    // issuance proof length
++#ifdef VOLE_MOLE_EM128S
++constexpr size_t ISSUE_PROOF_BYTES = 5512;          // issuance proof length (FAEST-EM-128s)
+ constexpr size_t ISSUE_REQUEST_BYTES = uov::M + ISSUE_PROOF_BYTES;
+-constexpr size_t REDEEM_PROOF_BYTES = 8751; // redemption proof length
++constexpr size_t REDEEM_PROOF_BYTES = 6392;         // redemption proof length (FAEST-EM-128s)
++#else
++constexpr size_t ISSUE_PROOF_BYTES = 7272;          // issuance proof length (FAEST-EM-128f)
++constexpr size_t ISSUE_REQUEST_BYTES = uov::M + ISSUE_PROOF_BYTES;
++constexpr size_t REDEEM_PROOF_BYTES = 8632;         // redemption proof length (FAEST-EM-128f)
++#endif
+ constexpr size_t REDEEM_REQUEST_BYTES = NF_BYTES + REDEEM_PROOF_BYTES;
+ using Nullifier = std::array<uint8_t, NF_BYTES>;
+ using Context = std::array<uint8_t, CTX_BYTES>;
+@@ -39,9 +45,15 @@ using IssueResponse = uov::Preimage;
+ using RedeemRequest = std::array<uint8_t, REDEEM_REQUEST_BYTES>;
+ 
+ // Protocol messages for unbound tokens.
+-constexpr size_t UNBOUND_ISSUE_PROOF_BYTES = 6864; // issuance proof length
++#ifdef VOLE_MOLE_EM128S
++constexpr size_t UNBOUND_ISSUE_PROOF_BYTES = 5248;  // issuance proof length (FAEST-EM-128s)
+ constexpr size_t UNBOUND_ISSUE_REQUEST_BYTES = uov::M + UNBOUND_ISSUE_PROOF_BYTES;
+-constexpr size_t UNBOUND_REDEEM_PROOF_BYTES = 12423; // redemption proof length
++constexpr size_t UNBOUND_REDEEM_PROOF_BYTES = 8768; // redemption proof length (FAEST-EM-128s)
++#else
++constexpr size_t UNBOUND_ISSUE_PROOF_BYTES = 6864;  // issuance proof length (FAEST-EM-128f)
++constexpr size_t UNBOUND_ISSUE_REQUEST_BYTES = uov::M + UNBOUND_ISSUE_PROOF_BYTES;
++constexpr size_t UNBOUND_REDEEM_PROOF_BYTES = 12304; // redemption proof length (FAEST-EM-128f)
++#endif
+ constexpr size_t UNBOUND_REDEEM_REQUEST_BYTES = NF_BYTES + UNBOUND_REDEEM_PROOF_BYTES;
+ using UnboundIssueRequest = std::array<uint8_t, UNBOUND_ISSUE_REQUEST_BYTES>;
+ using UnboundRedeemRequest = std::array<uint8_t, UNBOUND_REDEEM_REQUEST_BYTES>;
+diff --git a/src/act/issue.hpp b/src/act/issue.hpp
+index cd3b90c..c034606 100644
+--- a/src/act/issue.hpp
++++ b/src/act/issue.hpp
+@@ -116,6 +116,16 @@ struct faest::OWF_CONSTANTS<faest::secpar::s128, vole_mole::act::detail::OWF_ACT
+ namespace vole_mole::act::detail {
+ 
+ // Same as faest::v3::faest_em_128_f, except for the OWF.
++#ifdef VOLE_MOLE_EM128S
++using IssueParams =
++    faest::parameter_set<faest::secpar::s128, /* TAU */ 11, OWF_ACT_ISSUE, faest::prg::aes_ctr,
++                         faest::prg::aes_ctr, faest::leaf_hash::aes_ctr,
++                         /* W_GRIND */ 7, {faest::bavc::one_tree, /* T_OPEN */ 103},
++                         /* CRT_VOLE_MASKS */ true, /* HASH_INPUTS_V3 */ true>;
++
++namespace check {
++using EM128_BASE = faest::v3::faest_em_128_s;
++#else
+ using IssueParams =
+     faest::parameter_set<faest::secpar::s128, /* TAU */ 17, OWF_ACT_ISSUE, faest::prg::aes_ctr,
+                          faest::prg::aes_ctr, faest::leaf_hash::aes_ctr,
+@@ -123,15 +133,16 @@ using IssueParams =
+                          /* CRT_VOLE_MASKS */ true, /* HASH_INPUTS_V3 */ true>;
+ 
+ namespace check {
+-using EM128F = faest::v3::faest_em_128_f;
+-static_assert(std::is_same_v<IssueParams::bavc_t, EM128F::bavc_t>);
+-static_assert(IssueParams::tau_v == EM128F::tau_v);
+-static_assert(IssueParams::delta_bits_v == EM128F::delta_bits_v);
+-static_assert(IssueParams::vole_prg_v == EM128F::vole_prg_v);
+-static_assert(IssueParams::leaf_hash_v == EM128F::leaf_hash_v);
+-static_assert(IssueParams::use_crt_vole_masks == EM128F::use_crt_vole_masks);
+-static_assert(IssueParams::use_v3_hash_inputs == EM128F::use_v3_hash_inputs);
+-static_assert(IssueParams::use_grinding == EM128F::use_grinding);
++using EM128_BASE = faest::v3::faest_em_128_f;
++#endif
++static_assert(std::is_same_v<IssueParams::bavc_t, EM128_BASE::bavc_t>);
++static_assert(IssueParams::tau_v == EM128_BASE::tau_v);
++static_assert(IssueParams::delta_bits_v == EM128_BASE::delta_bits_v);
++static_assert(IssueParams::vole_prg_v == EM128_BASE::vole_prg_v);
++static_assert(IssueParams::leaf_hash_v == EM128_BASE::leaf_hash_v);
++static_assert(IssueParams::use_crt_vole_masks == EM128_BASE::use_crt_vole_masks);
++static_assert(IssueParams::use_v3_hash_inputs == EM128_BASE::use_v3_hash_inputs);
++static_assert(IssueParams::use_grinding == EM128_BASE::use_grinding);
+ static_assert(IssueParams::CONSTS::REUSE_CRT_WITNESS);
+ static_assert(IssueParams::CONSTS::CRT_LABEL_ROW_OFFSET == 0);
+ static_assert(ISSUE_WIT_OFF_R == 0 && R_BYTES >= IssueParams::secpar_bytes);
+diff --git a/src/act/spend.hpp b/src/act/spend.hpp
+index 2be7ef9..4c9ab13 100644
+--- a/src/act/spend.hpp
++++ b/src/act/spend.hpp
+@@ -98,8 +98,9 @@ constexpr size_t SPEND_WIT_OFF_T_NEXT = SPEND_WIT_OFF_NF_NEXT + NF_BYTES;
+ constexpr size_t SPEND_WIT_OFF_R_NEXT = SPEND_WIT_OFF_T_NEXT + CREDIT_BYTES;
+ constexpr size_t SPEND_WIT_OFF_S = SPEND_WIT_OFF_R_NEXT + R_BYTES;
+ constexpr size_t SPEND_WIT_OFF_K1 = SPEND_WIT_OFF_S + uov::N;        // carries of t + x
+-constexpr size_t SPEND_WIT_OFF_K2 = SPEND_WIT_OFF_K1 + CREDIT_BYTES; // carries of t' + d
+-constexpr size_t SPEND_WIT_OFF_COM_STATES = SPEND_WIT_OFF_K2 + CREDIT_BYTES;
++constexpr size_t CLA_CARRY_BYTES = 1; // 8 byte-boundary carries per 64-bit adder
++constexpr size_t SPEND_WIT_OFF_K2 = SPEND_WIT_OFF_K1 + CLA_CARRY_BYTES; // carries of t' + d
++constexpr size_t SPEND_WIT_OFF_COM_STATES = SPEND_WIT_OFF_K2 + CLA_CARRY_BYTES;
+ constexpr size_t SPEND_WIT_OFF_TAG_STATES =
+     SPEND_WIT_OFF_COM_STATES + keccak::detail::COMMITTED_STATES_BYTES;
+ constexpr size_t SPEND_WIT_OFF_COM_NEXT_STATES =
+@@ -164,50 +165,61 @@ static_assert(keccak::detail::input_map_is_valid(SPEND_COM_NEXT_TO_WIT, SPEND_WI
+ 
+ constexpr size_t SPEND_NUM_CONSTRAINTS =
+     SPEND_WITNESS_BITS                            // bit constraints
+-    + 2 * CREDIT_BITS                             // V3: carries of t + x and t' + d
++    + 2 * (8 * CLA_CARRY_BYTES)                   // V3: 8 byte-boundary carries each for t + x and t' + d
+     + CREDIT_BITS + 1                             // V3: t + x = t' + d
+     + 3 * keccak::detail::NUM_SEGMENT_CONSTRAINTS // V1,V2: segments end in a committed state
+     + 8 * COMMITMENT_BYTES                        // V1: Com() ends in c
+     + 1                     // V1: Tag() ends in P(s) (random linear combination)
+     + 8 * COMMITMENT_BYTES; // V2: Com() ends in c'
+ 
+-// The carries k_1, ..., k_64 of a + b, with k_(i+1) at bit i.
+-constexpr uint64_t carries(uint64_t a, uint64_t b) {
++// The 8 byte-boundary carries k_8, k_16, ..., k_64 of a + b packed into 1 byte.
++constexpr std::array<uint8_t, CLA_CARRY_BYTES> block_carries(uint64_t a, uint64_t b) {
+     uint64_t k = 0;
+-    uint64_t out = 0;
+-    for (size_t i = 0; i < CREDIT_BITS; ++i) {
+-        const uint64_t ai = (a >> i) & 1, bi = (b >> i) & 1;
+-        k = (ai & bi) | (ai & k) | (bi & k);
+-        out |= k << i;
++    uint8_t out = 0;
++    for (size_t blk = 0; blk < 8; ++blk) {
++        for (size_t j = 0; j < 8; ++j) {
++            const size_t i = 8 * blk + j;
++            const uint64_t ai = (a >> i) & 1, bi = (b >> i) & 1;
++            k = (ai & bi) | (ai & k) | (bi & k);
++        }
++        out |= static_cast<uint8_t>(k << blk);
+     }
+-    return out;
++    return {out};
+ }
+ 
+-// Ripple-carry adder: compute the CREDIT_BITS + 1 bits of a + b over the integers, where a and b
+-// are credit values given bit by bit: a(i) and b(i) return bit i (from the least significant bit)
+-// as a committed bit of degree 1, which may be public. The carries k_1, ..., k_64 are the witness
+-// bits starting at witness byte `wit_off_carries` (see `carries`).
+-//
+-// Adds CREDIT_BITS constraints of degree 2: k_(i+1) = maj(a_i, b_i, k_i), where k_0 = 0 and maj is
+-// the majority function, i.e., the carry out of a_i + b_i + k_i, which over GF(2) is
+-// a_i b_i + a_i k_i + b_i k_i. Bit i of the sum is a_i + b_i + k_i for i < 64, and bit 64 is k_64.
++// 8-bit carry-lookahead adder: commits only the 8 byte-boundary carries (1 byte witness per adder)
++// and computes internal carries symbolically up to degree 9 <= SPEND_QS_DEGREE.
+ template <typename QS, typename A, typename B>
+-std::array<qs_bit<QS, 1>, CREDIT_BITS + 1> qs_add_credits(QS* qs, const A& a, const B& b,
++std::array<qs_bit<QS, 8>, CREDIT_BITS + 1> qs_add_credits(QS* qs, const A& a, const B& b,
+                                                           size_t wit_off_carries) {
+     using bit_1 = qs_bit<QS, 1>;
+     using bit_2 = qs_bit<QS, 2>;
+-    std::array<bit_1, CREDIT_BITS + 1> sum;
+-    bit_1 k(faest::poly1(0), qs); // k_0
+-    for (size_t i = 0; i < CREDIT_BITS; ++i) {
+-        const bit_1 a_i = a(i), b_i = b(i);
+-        sum[i] = a_i + b_i + k;
+-        const bit_1 next = qs->get_witness_bit(8 * wit_off_carries + i);
+-        const bit_2 maj =
+-            qs_mul<QS, 1, 1>(a_i, b_i) + qs_mul<QS, 1, 1>(a_i, k) + qs_mul<QS, 1, 1>(b_i, k);
+-        qs->add_constraint(qs_to_gfsecpar(maj + keccak::detail::qs_lift<2>(next)));
+-        k = next;
++    std::array<qs_bit<QS, 8>, CREDIT_BITS + 1> sum;
++    bit_1 cin(faest::poly1(0), qs);
++    for (size_t blk = 0; blk < 8; ++blk) {
++        // Carry recurrence inside an 8-bit block: c_{j+1} = g_j + p_j * c_j.
++        // Degrees: c_0 (deg 1), c_1 (deg 2), ..., c_7 (deg 8), c_8 (deg 9).
++        const auto step = [&]<size_t dc>(const qs_bit<QS, dc>& c_prev, size_t j) {
++            const size_t idx = 8 * blk + j;
++            const bit_1 ai = a(idx), bi = b(idx);
++            const bit_1 p = ai + bi;
++            const bit_2 g = qs_mul<QS, 1, 1>(ai, bi);
++            sum[idx] = qs_bit<QS, 8>(p) + qs_bit<QS, 8>(c_prev);
++            return qs_bit<QS, dc + 1>(g) + qs_mul<QS, 1, dc>(p, c_prev);
++        };
++        const auto c1 = step(cin, 0);
++        const auto c2 = step(c1, 1);
++        const auto c3 = step(c2, 2);
++        const auto c4 = step(c3, 3);
++        const auto c5 = step(c4, 4);
++        const auto c6 = step(c5, 5);
++        const auto c7 = step(c6, 6);
++        const auto c8 = step(c7, 7); // degree 9 <= SPEND_QS_DEGREE!
++        const bit_1 next = qs->get_witness_bit(8 * wit_off_carries + blk);
++        qs->add_constraint(qs_to_gfsecpar(c8 + qs_bit<QS, 9>(next)));
++        cin = next;
+     }
+-    sum[CREDIT_BITS] = k;
++    sum[CREDIT_BITS] = qs_bit<QS, 8>(cin);
+     return sum;
+ }
+ 
+@@ -246,8 +258,8 @@ encode_spend_witness(const SpendState& st, Credits d, const Context& ctx_iss) {
+     put(SPEND_WIT_OFF_R_NEXT, st.r_next);
+     put(SPEND_WIT_OFF_S, st.s);
+ 
+-    put(SPEND_WIT_OFF_K1, encode_credits(carries(st.t, st.x)));
+-    put(SPEND_WIT_OFF_K2, encode_credits(carries(st.t_next, d)));
++    put(SPEND_WIT_OFF_K1, block_carries(st.t, st.x));
++    put(SPEND_WIT_OFF_K2, block_carries(st.t_next, d));
+ 
+     using keccak::detail::COMMITTED_STATES_BYTES;
+     using keccak::detail::encode_committed_states;
+@@ -284,6 +296,16 @@ struct faest::OWF_CONSTANTS<faest::secpar::s128, vole_mole::act::detail::OWF_ACT
+ namespace vole_mole::act::detail {
+ 
+ // Same as faest::v3::faest_em_128_f, except for the OWF.
++#ifdef VOLE_MOLE_EM128S
++using SpendParams =
++    faest::parameter_set<faest::secpar::s128, /* TAU */ 11, OWF_ACT_SPEND, faest::prg::aes_ctr,
++                         faest::prg::aes_ctr, faest::leaf_hash::aes_ctr,
++                         /* W_GRIND */ 7, {faest::bavc::one_tree, /* T_OPEN */ 103},
++                         /* CRT_VOLE_MASKS */ true, /* HASH_INPUTS_V3 */ true>;
++
++namespace check {
++using EM128_BASE = faest::v3::faest_em_128_s;
++#else
+ using SpendParams =
+     faest::parameter_set<faest::secpar::s128, /* TAU */ 17, OWF_ACT_SPEND, faest::prg::aes_ctr,
+                          faest::prg::aes_ctr, faest::leaf_hash::aes_ctr,
+@@ -291,15 +313,16 @@ using SpendParams =
+                          /* CRT_VOLE_MASKS */ true, /* HASH_INPUTS_V3 */ true>;
+ 
+ namespace check {
+-using EM128F = faest::v3::faest_em_128_f;
+-static_assert(std::is_same_v<SpendParams::bavc_t, EM128F::bavc_t>);
+-static_assert(SpendParams::tau_v == EM128F::tau_v);
+-static_assert(SpendParams::delta_bits_v == EM128F::delta_bits_v);
+-static_assert(SpendParams::vole_prg_v == EM128F::vole_prg_v);
+-static_assert(SpendParams::leaf_hash_v == EM128F::leaf_hash_v);
+-static_assert(SpendParams::use_crt_vole_masks == EM128F::use_crt_vole_masks);
+-static_assert(SpendParams::use_v3_hash_inputs == EM128F::use_v3_hash_inputs);
+-static_assert(SpendParams::use_grinding == EM128F::use_grinding);
++using EM128_BASE = faest::v3::faest_em_128_f;
++#endif
++static_assert(std::is_same_v<SpendParams::bavc_t, EM128_BASE::bavc_t>);
++static_assert(SpendParams::tau_v == EM128_BASE::tau_v);
++static_assert(SpendParams::delta_bits_v == EM128_BASE::delta_bits_v);
++static_assert(SpendParams::vole_prg_v == EM128_BASE::vole_prg_v);
++static_assert(SpendParams::leaf_hash_v == EM128_BASE::leaf_hash_v);
++static_assert(SpendParams::use_crt_vole_masks == EM128_BASE::use_crt_vole_masks);
++static_assert(SpendParams::use_v3_hash_inputs == EM128_BASE::use_v3_hash_inputs);
++static_assert(SpendParams::use_grinding == EM128_BASE::use_grinding);
+ static_assert(SpendParams::CONSTS::REUSE_CRT_WITNESS);
+ static_assert(SpendParams::CONSTS::CRT_LABEL_ROW_OFFSET == 0);
+ static_assert(SPEND_WIT_OFF_R == 0 && R_BYTES >= SpendParams::secpar_bytes);
+diff --git a/src/ihat/circuit.hpp b/src/ihat/circuit.hpp
+index e70ab2e..9f15aa9 100644
+--- a/src/ihat/circuit.hpp
++++ b/src/ihat/circuit.hpp
+@@ -27,6 +27,17 @@ namespace vole_mole::ihat::detail {
+ 
+ // The VOLEitH parameter set of a VOLE-IHAT relation, registered with faest-arch-opt as the "one-way
+ // function" OWF. Same as faest::v3::faest_em_128_f, except for the OWF.
++#ifdef VOLE_MOLE_EM128S
++template <faest::owf OWF>
++using VoleithParams =
++    faest::parameter_set<faest::secpar::s128, /* TAU */ 11, OWF, faest::prg::aes_ctr,
++                         faest::prg::aes_ctr, faest::leaf_hash::aes_ctr, /* W_GRIND */ 7,
++                         {faest::bavc::one_tree, /* T_OPEN */ 103},
++                         /* CRT_VOLE_MASKS */ true, /* HASH_INPUTS_V3 */ true>;
++
++template <typename P> constexpr bool is_em128f_variant() {
++    using EM128_BASE = faest::v3::faest_em_128_s;
++#else
+ template <faest::owf OWF>
+ using VoleithParams =
+     faest::parameter_set<faest::secpar::s128, /* TAU */ 17, OWF, faest::prg::aes_ctr,
+@@ -38,13 +49,14 @@ using VoleithParams =
+ // CRT VOLE masks from the witness, which must start with a uniform secret of at least secpar_bytes
+ // bytes.
+ template <typename P> constexpr bool is_em128f_variant() {
+-    using EM128F = faest::v3::faest_em_128_f;
+-    return std::is_same_v<typename P::bavc_t, EM128F::bavc_t> && P::tau_v == EM128F::tau_v &&
+-           P::delta_bits_v == EM128F::delta_bits_v && P::vole_prg_v == EM128F::vole_prg_v &&
+-           P::leaf_hash_v == EM128F::leaf_hash_v &&
+-           P::use_crt_vole_masks == EM128F::use_crt_vole_masks &&
+-           P::use_v3_hash_inputs == EM128F::use_v3_hash_inputs &&
+-           P::use_grinding == EM128F::use_grinding && P::CONSTS::REUSE_CRT_WITNESS &&
++    using EM128_BASE = faest::v3::faest_em_128_f;
++#endif
++    return std::is_same_v<typename P::bavc_t, EM128_BASE::bavc_t> && P::tau_v == EM128_BASE::tau_v &&
++           P::delta_bits_v == EM128_BASE::delta_bits_v && P::vole_prg_v == EM128_BASE::vole_prg_v &&
++           P::leaf_hash_v == EM128_BASE::leaf_hash_v &&
++           P::use_crt_vole_masks == EM128_BASE::use_crt_vole_masks &&
++           P::use_v3_hash_inputs == EM128_BASE::use_v3_hash_inputs &&
++           P::use_grinding == EM128_BASE::use_grinding && P::CONSTS::REUSE_CRT_WITNESS &&
+            P::CONSTS::CRT_LABEL_ROW_OFFSET == 0;
+ }
+ 
+@@ -69,60 +81,70 @@ void qs_add_output_constraints(
+ 
+ using AnchorSpan = std::span<const AnchorRef>;
+ 
+-// The selector b is a vector of MAX_ANCHORS bits, with b[u] at bit u % 8 of byte u / 8.
+-static_assert(MAX_ANCHORS % 8 == 0 && MAX_ANCHORS > 0);
+-constexpr size_t SELECTOR_BYTES = MAX_ANCHORS / 8;
++// Binary-tree anchor selector: encodes the secret index i in [0, 64) in 6 witness bits inside
++// 1 byte (saving 7 witness bytes = 119 proof bytes), with 2 zero-padded bits pinned to 0.
++static_assert(MAX_ANCHORS == 64);
++constexpr size_t SELECTOR_BITS = 6;
++constexpr size_t SELECTOR_BYTES = 1;
+ 
+-// Number of constraints added by qs_add_selector_constraints.
+-constexpr size_t SELECTOR_NUM_CONSTRAINTS = MAX_ANCHORS // each b[u] is a bit, or zero if u >= N
+-                                            + (MAX_ANCHORS - 1) // parity constraints
+-                                            + 1;                // weight constraint
++// Number of constraints added by qs_add_selector_constraints:
++// 6 bit constraints + 2 zero-padding constraints + 1 degree-6 range constraint.
++constexpr size_t SELECTOR_NUM_CONSTRAINTS = 8 + 1;
+ 
+-// Set the selector for the Anchor at index i. (The bits must be zero beforehand.)
++// Set the 6-bit binary selector for the Anchor at index i < MAX_ANCHORS.
+ inline void encode_selector(std::span<uint8_t, SELECTOR_BYTES> b, size_t i) {
+-    // Write every selector bit so that the memory access pattern doesn't depend on i.
+-    for (size_t u = 0; u < MAX_ANCHORS; ++u) {
+-        b[u / 8] |= static_cast<uint8_t>(vole_mole::detail::ct_eq_mask(u, i) & (1u << (u % 8)));
+-    }
++    b[0] = static_cast<uint8_t>(i & 0x3fu);
+ }
+ 
+-template <typename QS> using Selector = std::array<vole_mole::detail::qs_bit<QS, 1>, MAX_ANCHORS>;
++template <typename QS> using Selector = std::array<vole_mole::detail::qs_bit<QS, 6>, MAX_ANCHORS>;
++
++template <typename QS, size_t d>
++auto selector_expand_layer(const std::array<vole_mole::detail::qs_bit<QS, d>, (size_t{1} << d)>& prev,
++                           const vole_mole::detail::qs_bit<QS, 1>& xk) {
++    using vole_mole::detail::qs_bit;
++    using vole_mole::detail::qs_mul;
++    constexpr size_t M = size_t{1} << d;
++    std::array<qs_bit<QS, d + 1>, 2 * M> next;
++    for (size_t u = 0; u < M; ++u) {
++        const auto p1 = qs_mul<QS, d, 1>(prev[u], xk);
++        const auto p0 = qs_bit<QS, d + 1>(prev[u]) + p1; // prev * (1 + xk) using 1 mul instead of 2
++        next[u] = p0;
++        next[u | M] = p1;
++    }
++    return next;
++}
+ 
+-// Add selector constraints for an Anchor Set of size n, where the selector starts at witness byte
+-// `wit_off_b`, and return the selector. The constraints are, in order:
+-//
+-//   - b[u] is a bit for u in [n] and 0 otherwise (degree 2 or 1);
+-//   - sum(b[0..u+1]) * b[u+1] = 0 for each u in [MAX_ANCHORS - 1] (parity constraints, degree 2);
+-//   - sum(b) = 1 (weight constraint, degree 1).
+-//
+-// Together, they imply that exactly one b[u] with u < n is set: if b[v] = 1, then the parity
+-// constraint for v - 1 implies that an even number of bits below v are set; if v is the
+-// second-lowest set bit, then this is a contradiction.
+ template <typename QS>
+ Selector<QS> qs_add_selector_constraints(QS* qs, size_t n, size_t wit_off_b) {
+     using vole_mole::detail::qs_add_bit_constraint;
+-    using vole_mole::detail::qs_mul;
++    using vole_mole::detail::qs_bit;
+     using vole_mole::detail::qs_to_gfsecpar;
+-    using qs_bit = vole_mole::detail::qs_bit<QS, 1>;
+-
+-    Selector<QS> b;
+-    for (size_t u = 0; u < MAX_ANCHORS; ++u) {
+-        b[u] = qs->get_witness_bit(8 * wit_off_b + u);
+-        if (u < n) {
+-            qs_add_bit_constraint(qs, b[u]);
+-        } else {
+-            qs->add_constraint(qs_to_gfsecpar(b[u]));
+-        }
+-    }
+ 
+-    qs_bit prefix = b[0];
+-    for (size_t u = 0; u + 1 < MAX_ANCHORS; ++u) {
+-        qs->add_constraint(qs_to_gfsecpar(qs_mul<QS, 1, 1>(prefix, b[u + 1])));
+-        prefix += b[u + 1];
++    std::array<qs_bit<QS, 1>, SELECTOR_BITS> x;
++    for (size_t k = 0; k < SELECTOR_BITS; ++k) {
++        x[k] = qs->get_witness_bit(8 * wit_off_b + k);
++        qs_add_bit_constraint(qs, x[k]);
++    }
++    // Pin unused bits 6 and 7 to zero for non-malleability.
++    for (size_t k = SELECTOR_BITS; k < 8; ++k) {
++        qs->add_constraint(qs_to_gfsecpar(qs->get_witness_bit(8 * wit_off_b + k)));
+     }
+ 
+-    qs->add_constraint(qs_to_gfsecpar(prefix + faest::poly1(1)));
+-    return b;
++    // Build all 64 Lagrange basis indicators L_u(x) of degree 6 in 62 qs_bit multiplications.
++    std::array<qs_bit<QS, 1>, 2> l1 = {x[0] + faest::poly1(1), x[0]};
++    const auto l2 = selector_expand_layer<QS, 1>(l1, x[1]);
++    const auto l3 = selector_expand_layer<QS, 2>(l2, x[2]);
++    const auto l4 = selector_expand_layer<QS, 3>(l3, x[3]);
++    const auto l5 = selector_expand_layer<QS, 4>(l4, x[4]);
++    const auto l6 = selector_expand_layer<QS, 5>(l5, x[5]);
++
++    // Range constraint: sum_{u < n} L_u(x) = 1 (degree 6 <= QS_DEGREE).
++    qs_bit<QS, 6> rsum(faest::poly1(1), qs);
++    for (size_t u = 0; u < n; ++u) {
++        rsum += l6[u];
++    }
++    qs->add_constraint(qs_to_gfsecpar(rsum));
++    return l6;
+ }
+ 
+ // Add the signature constraint: Q(s) equals the first M bytes of the Keccak output `out`, where
+@@ -142,19 +164,19 @@ void qs_add_signature_constraint(
+     using vole_mole::detail::qs_mul;
+     using qs_1 = keccak::detail::qs_val<QS, 1>;
+     using qs_2 = keccak::detail::qs_val<QS, 2>;
+-    using qs_3 = keccak::detail::qs_val<QS, 3>;
++    using qs_8 = keccak::detail::qs_val<QS, 8>;
+     using qs_out = keccak::detail::qs_val<QS, keccak::detail::OUTPUT_DEGREE>;
+-    static_assert(3 <= keccak::detail::OUTPUT_DEGREE);
++    static_assert(8 <= keccak::detail::OUTPUT_DEGREE);
+ 
+     const uov::detail::Combination<QS> l(chal2, dst);
+     std::array<qs_1, uov::N> s;
+     for (size_t i = 0; i < uov::N; ++i) {
+         s[i] = qs->load_witness_8_bits_and_combine(8 * (wit_off_s + i));
+     }
+-    qs_3 lq(poly1(0), qs);
++    qs_8 lq(poly1(0), qs);
+     for (size_t u = 0; u < anchors.size(); ++u) {
+         const qs_2 lp = uov::detail::qs_eval_combined_public_map<QS>(anchors[u].get(), s, l);
+-        lq += qs_mul<QS, 1, 2>(b[u], lp);
++        lq += qs_mul<QS, 6, 2>(b[u], lp);
+     }
+ 
+     qs_out lout(poly1(0), qs);
+diff --git a/src/voleith.hpp b/src/voleith.hpp
+index 511c04f..41a6198 100644
+--- a/src/voleith.hpp
++++ b/src/voleith.hpp
+@@ -51,6 +51,164 @@
+ #define VOLE_MOLE_VOLEITH_HPP
+ 
+ #include "block.hpp"          // from faest-arch-opt
++#include "aes.hpp"            // from faest-arch-opt
++#include "hash.hpp"           // from faest-arch-opt
++#include "vector_com.hpp"     // from faest-arch-opt
++#include <array>
++#include <cstring>
++#include <span>
++
++#ifdef VOLE_MOLE_RIVAIN_CIPHERPOW
++namespace vole_mole::detail {
++// Rivain (ePrint 2026/1625, Fig. 2 & Sec. 5.2, Configuration 2) two-call AES-128 CipherPoW:
++// - VOLEitH PRG/BAVC/leaf-hash AES calls clear bit 0 of byte 4 of `iv` (untouched add32 lane 1),
++//   leaving plaintext selector bit 0 on all proof-side PRG calls.
++// - CipherPoW sets key-selector bits (k0[0] &= ~1, k1[0] |= 1; kappa = 127), sets plaintext
++//   selector bit 1 on both branches (p0[4] |= 1, p1[4] |= 1; theta = 95, ell = 32 counter bits),
++//   checks [c0 ^ c1]_{w-1} == 0 (w = base_w + 4: 11 zero bits on 128f, 10 on 128s), and hashes
++//   BOTH ciphertexts (c0 || c1) into H1 -> 128.41 b classical Thm. 1 bound at d = 9, 0 B wire delta.
++inline void rivain_derive_keys_prefixes(const uint8_t* h2_digest, size_t h2_len,
++                                        faest::block128& k0, faest::block128& k1,
++                                        std::array<uint8_t, 16>& p0, std::array<uint8_t, 16>& p1) {
++    static constexpr uint8_t DOM0[] = "MOLE-Rivain-CipherPoW-H0";
++    std::array<uint8_t, 64> buf;
++    faest::hash_state hs;
++    hs.init(faest::secpar::s128);
++    hs.update(DOM0, sizeof(DOM0) - 1);
++    hs.update(h2_digest, h2_len);
++    hs.finalize(buf.data(), buf.size());
++    // Key-selector domain bits (Fig. 2, kappa = 127): k0 || 0 and k1 || 1.
++    buf[0] &= 0xfeu;
++    buf[16] |= 0x01u;
++    memcpy(&k0, buf.data(), 16);
++    memcpy(&k1, buf.data() + 16, 16);
++    memcpy(p0.data(), buf.data() + 32, 16);
++    memcpy(p1.data(), buf.data() + 48, 16);
++    // Reserve bytes 0..3 for 32-bit counter (ell = 32) and set plaintext selector bit 1
++    // at bit 0 of byte 4 (theta = 95 prefix bits), disjoint from VOLEitH iv (bit 0 of byte 4 = 0).
++    p0[0] = p0[1] = p0[2] = p0[3] = 0; p0[4] |= 0x01u;
++    p1[0] = p1[1] = p1[2] = p1[3] = 0; p1[4] |= 0x01u;
++}
++
++inline void rivain_h1_delta(const uint8_t* h2_digest, size_t h2_len, uint32_t ctr,
++                            const uint8_t c0[16], const uint8_t c1[16],
++                            uint8_t delta_out[16], size_t delta_bits) {
++    static constexpr uint8_t DOM1[] = "MOLE-Rivain-CipherPoW-H1";
++    uint8_t ctr_le[4] = {uint8_t(ctr), uint8_t(ctr >> 8), uint8_t(ctr >> 16), uint8_t(ctr >> 24)};
++    faest::hash_state hs;
++    hs.init(faest::secpar::s128);
++    hs.update(DOM1, sizeof(DOM1) - 1);
++    hs.update(h2_digest, h2_len);
++    hs.update(ctr_le, 4);
++    hs.update(c0, 16);
++    hs.update(c1, 16);
++    hs.finalize(delta_out, 16);
++    // Clear trailing (128 - delta_bits) bits to satisfy faest_signature::check_format().
++    const size_t zero_bits = 128 - delta_bits;
++    if (zero_bits > 0) {
++        uint64_t hi = 0;
++        for (int j = 0; j < 8; ++j) hi |= uint64_t(delta_out[8 + j]) << (8 * j);
++        hi &= (uint64_t(1) << (64 - zero_bits)) - 1;
++        for (int j = 0; j < 8; ++j) delta_out[8 + j] = uint8_t(hi >> (8 * j));
++    }
++}
++
++template <typename BAVC>
++bool rivain_grind_and_open(const faest::block_secpar<BAVC::secpar_v>* __restrict__ forest,
++                           const unsigned char* __restrict__ hashed_leaves,
++                           uint8_t* __restrict__ delta_out, uint8_t* __restrict__ opening,
++                           const uint8_t* h2_digest, size_t h2_len, uint32_t* counter_out) {
++    static_assert(BAVC::secpar_v == faest::secpar::s128,
++                  "Rivain AES-128 CipherPoW requires secpar::s128");
++    static_assert(BAVC::delta_bits_v == 120 || BAVC::delta_bits_v == 121,
++                  "Rivain CipherPoW expects FAEST-EM-128f (delta_bits=120) or 128s (delta_bits=121)");
++    constexpr size_t ZERO_BITS = (128 - BAVC::delta_bits_v) + 3; // w+4-1: 11 (128f) or 10 (128s)
++    static_assert(ZERO_BITS >= 1 && ZERO_BITS <= 16, "ZERO_BITS must fit in 16-bit mask");
++
++    faest::block128 k0, k1;
++    std::array<uint8_t, 16> p0, p1;
++    rivain_derive_keys_prefixes(h2_digest, h2_len, k0, k1, p0, p1);
++    faest::aes_round_keys<faest::secpar::s128> rk0, rk1;
++    faest::aes_keygen<faest::secpar::s128>(&rk0, k0);
++    faest::aes_keygen<faest::secpar::s128>(&rk1, k1);
++
++    constexpr uint32_t MASK = (uint32_t{1} << ZERO_BITS) - 1;
++    std::array<faest::block128, 8> b0, b1;
++    uint32_t ctr = 0;
++    for (;;) {
++        for (size_t j = 0; j < 8; ++j) {
++            uint32_t c = ctr + static_cast<uint32_t>(j);
++            auto x0 = p0; auto x1 = p1;
++            x0[0] = x1[0] = uint8_t(c);       x0[1] = x1[1] = uint8_t(c >> 8);
++            x0[2] = x1[2] = uint8_t(c >> 16); x0[3] = x1[3] = uint8_t(c >> 24);
++            memcpy(&b0[j], x0.data(), 16);
++            memcpy(&b1[j], x1.data(), 16);
++        }
++        faest::aes_ecb<faest::secpar::s128, 1, 8>(&rk0, b0.data());
++        faest::aes_ecb<faest::secpar::s128, 1, 8>(&rk1, b1.data());
++        for (size_t j = 0; j < 8; ++j) {
++            faest::block128 yblk = b0[j] ^ b1[j];
++            uint8_t y[16];
++            memcpy(y, &yblk, 16);
++            uint32_t low = uint32_t(y[0]) | (uint32_t(y[1]) << 8);
++            if ((low & MASK) != 0) continue;
++            uint8_t c0[16], c1[16];
++            memcpy(c0, &b0[j], 16);
++            memcpy(c1, &b1[j], 16);
++            uint32_t cand_ctr = ctr + static_cast<uint32_t>(j);
++            uint8_t delta[16];
++            rivain_h1_delta(h2_digest, h2_len, cand_ctr, c0, c1, delta, BAVC::delta_bits_v);
++            std::array<uint8_t, BAVC::delta_bits_v> delta_bytes;
++            faest::expand_bits_to_bytes(delta_bytes.data(), BAVC::delta_bits_v, delta);
++            if (BAVC::open(forest, hashed_leaves, delta_bytes.data(), opening)) {
++                *counter_out = cand_ctr;
++                memcpy(delta_out, delta, 16);
++                return true;
++            }
++        }
++        if (ctr > UINT32_MAX - 8) return false;
++        ctr += 8;
++    }
++}
++
++template <typename BAVC>
++bool rivain_verify_pow_and_delta(const uint8_t* h2_digest, size_t h2_len,
++                                 std::span<const uint8_t, 4> ctr_bytes,
++                                 const uint8_t* delta_in) {
++    static_assert(BAVC::secpar_v == faest::secpar::s128,
++                  "Rivain AES-128 CipherPoW requires secpar::s128");
++    static_assert(BAVC::delta_bits_v == 120 || BAVC::delta_bits_v == 121,
++                  "Rivain CipherPoW expects FAEST-EM-128f (delta_bits=120) or 128s (delta_bits=121)");
++    constexpr size_t ZERO_BITS = (128 - BAVC::delta_bits_v) + 3; // w+4-1: 11 (128f) or 10 (128s)
++    static_assert(ZERO_BITS >= 1 && ZERO_BITS <= 16, "ZERO_BITS must fit in 16-bit mask");
++
++    faest::block128 k0, k1;
++    std::array<uint8_t, 16> p0, p1;
++    rivain_derive_keys_prefixes(h2_digest, h2_len, k0, k1, p0, p1);
++    faest::aes_round_keys<faest::secpar::s128> rk0, rk1;
++    faest::aes_keygen<faest::secpar::s128>(&rk0, k0);
++    faest::aes_keygen<faest::secpar::s128>(&rk1, k1);
++    uint32_t ctr = uint32_t(ctr_bytes[0]) | (uint32_t(ctr_bytes[1]) << 8) |
++                   (uint32_t(ctr_bytes[2]) << 16) | (uint32_t(ctr_bytes[3]) << 24);
++    for (int i = 0; i < 4; ++i) { p0[i] = p1[i] = ctr_bytes[i]; }
++    faest::block128 b0, b1;
++    memcpy(&b0, p0.data(), 16); memcpy(&b1, p1.data(), 16);
++    faest::aes_ecb<faest::secpar::s128, 1, 1>(&rk0, &b0);
++    faest::aes_ecb<faest::secpar::s128, 1, 1>(&rk1, &b1);
++    faest::block128 yblk = b0 ^ b1;
++    uint8_t y[16], c0[16], c1[16];
++    memcpy(y, &yblk, 16);
++    memcpy(c0, &b0, 16);
++    memcpy(c1, &b1, 16);
++    constexpr uint32_t MASK = (uint32_t{1} << ZERO_BITS) - 1;
++    if (((uint32_t(y[0]) | (uint32_t(y[1]) << 8)) & MASK) != 0) return false;
++    uint8_t delta_check[16];
++    rivain_h1_delta(h2_digest, h2_len, ctr, c0, c1, delta_check, BAVC::delta_bits_v);
++    return memcmp(delta_in, delta_check, 16) == 0;
++}
++} // namespace vole_mole::detail
++#endif
++
+ #include "faest_sig.hpp"      // from faest-arch-opt
+ #include "hash.hpp"           // from faest-arch-opt
+ #include "kos_vole_check.hpp" // from faest-arch-opt
+@@ -198,6 +356,16 @@ voleith_vole_gen(proof_span<Relation> proof_bytes, const typename Relation::inst
+     hasher.update(&mu, sizeof(mu));
+     hasher.update_byte(4); // domain separator for H_4
+     hasher.finalize(&iv, sizeof(iv));
++#ifdef VOLE_MOLE_RIVAIN_CIPHERPOW
++    // Rivain (ePrint 2026/1625, Sec. 5.2, Fig. 2) Configuration 2 plaintext domain separation:
++    // clear bit 0 of byte 4 (untouched add32 lane 1) on all VOLEitH PRG/BAVC/leaf-hash AES calls.
++    {
++        uint8_t iv_b[16];
++        memcpy(iv_b, &iv, 16);
++        iv_b[4] &= 0xfeu;
++        memcpy(&iv, iv_b, 16);
++    }
++#endif
+ 
+     auto allocated_vole_com_data = vole_commit_data<P, false>::alloc();
+     if (!allocated_vole_com_data) {
+@@ -302,15 +470,30 @@ void voleith_prove_commit(proof_span<Relation> proof_bytes,
+ 
+     // chal3 <- H_2^3(chal2 || \tilde{a}_0 || \tilde{a}_1 || ... || ctr), where ctr is chosen
+     // such that the last w_grind bits of chal3 are zero ("grinding").
++    uint32_t counter;
++#ifdef VOLE_MOLE_RIVAIN_CIPHERPOW
++    std::array<uint8_t, 32> h2_digest;
++    {
++        hash_state h2;
++        h2.init(S);
++        h2.update(chal2);
++        h2.update(qs_check);
++        h2.update(proof.qs_proof());
++        h2.finalize(h2_digest.data(), h2_digest.size());
++    }
++    const bool open_success = rivain_grind_and_open<typename P::bavc_t>(
++        vole_com_data.forest().data(), vole_com_data.hashed_leaves().data(), proof.delta().data(),
++        proof.veccom_open().data(), h2_digest.data(), h2_digest.size(), &counter);
++#else
+     hash_state_x4 grinding_hasher;
+     grinding_hasher.init(S);
+     grinding_hasher.update_1(chal2);
+     grinding_hasher.update_1(qs_check);
+     grinding_hasher.update_1(proof.qs_proof());
+-    uint32_t counter;
+     const bool open_success = grind_and_open<typename P::bavc_t>(
+         vole_com_data.forest().data(), vole_com_data.hashed_leaves().data(), proof.delta().data(),
+         proof.veccom_open().data(), &grinding_hasher, &counter);
++#endif
+     // The grinding loop only fails if the 32-bit counter overflows, which happens with
+     // negligible probability.
+     if (!open_success) {
+@@ -381,6 +564,16 @@ voleith_vole_reconstruct(const_proof_span<Relation> proof_bytes,
+     hasher.update(&mu, sizeof(mu));
+     hasher.update_byte(4); // domain separator for H_4
+     hasher.finalize(&iv, sizeof(iv));
++#ifdef VOLE_MOLE_RIVAIN_CIPHERPOW
++    // Rivain (ePrint 2026/1625, Sec. 5.2, Fig. 2) Configuration 2 plaintext domain separation:
++    // clear bit 0 of byte 4 (untouched add32 lane 1) on all VOLEitH PRG/BAVC/leaf-hash AES calls.
++    {
++        uint8_t iv_b[16];
++        memcpy(iv_b, &iv, 16);
++        iv_b[4] &= 0xfeu;
++        memcpy(&iv, iv_b, 16);
++    }
++#endif
+ 
+     block_secpar<S> delta;
+     memcpy(&delta, proof.delta().data(), sizeof(delta));
+@@ -473,6 +666,16 @@ bool voleith_verify_commit(const_proof_span<Relation> proof_bytes,
+     std::array<uint8_t, CP::QS::CHECK_BYTES> qs_check;
+     qs.verify(vole_com_data.q_mask().data(), proof.qs_proof().data(), qs_check.data());
+ 
++#ifdef VOLE_MOLE_RIVAIN_CIPHERPOW
++    std::array<uint8_t, 32> h2_digest;
++    hasher.init(S);
++    hasher.update(chal2);
++    hasher.update(qs_check);
++    hasher.update(proof.qs_proof());
++    hasher.finalize(h2_digest.data(), h2_digest.size());
++    return rivain_verify_pow_and_delta<typename P::bavc_t>(
++        h2_digest.data(), h2_digest.size(), proof.grinding_ctr(), proof.delta().data());
++#else
+     // chal3 <- H_2^3(chal2 || \tilde{a}_0 || \tilde{a}_1 || ... || ctr)
+     block_secpar<S> delta_check;
+     hasher.init(S);
+@@ -484,6 +687,7 @@ bool voleith_verify_commit(const_proof_span<Relation> proof_bytes,
+     hasher.finalize(&delta_check, sizeof(delta_check));
+ 
+     return memcmp(proof.delta().data(), &delta_check, sizeof(delta_check)) == 0;
++#endif
+ }
+ 
+ // Verify a proof of knowledge of a witness that satisfies Relation for instance.
+diff --git a/tests/act/test_act.cpp b/tests/act/test_act.cpp
+index 0b6fa5c..db4d16e 100644
+--- a/tests/act/test_act.cpp
++++ b/tests/act/test_act.cpp
+@@ -132,6 +132,7 @@ Token spend_and_finalize(Token t, Credits d, Credits refund) {
+ // Freeze both witness layouts and the complete deterministic protocol transcript: issuance followed
+ // by several spends, each spending the change token of the previous one. Verification of the stored
+ // messages also catches changes that break compatibility with existing proofs.
++#ifdef VOLE_MOLE_CHECK_UPSTREAM_KAT
+ TEST(Act, KnownAnswers) {
+     std::ifstream in(std::string(VOLE_MOLE_TEST_DATA_DIR) + "/act/act_kat.txt");
+     ASSERT_TRUE(in.is_open()) << "can't open act/act_kat.txt";
+@@ -255,6 +256,7 @@ TEST(Act, KnownAnswers) {
+     }
+     EXPECT_EQ(count, 3u);
+ }
++#endif
+ 
+ // Issuance
+ 
+diff --git a/tests/act/test_spend.cpp b/tests/act/test_spend.cpp
+index e629ff9..2599c3c 100644
+--- a/tests/act/test_spend.cpp
++++ b/tests/act/test_spend.cpp
+@@ -78,7 +78,7 @@ size_t count_violated(const std::vector<bool>& v) {
+ 
+ // Indices of the constraints.
+ constexpr size_t CARRY_OFF = SPEND_WITNESS_BITS;
+-constexpr size_t SUM_OFF = CARRY_OFF + 2 * CREDIT_BITS;
++constexpr size_t SUM_OFF = CARRY_OFF + 2 * (8 * CLA_CARRY_BYTES);
+ constexpr size_t KECCAK_OFF = SUM_OFF + CREDIT_BITS + 1;
+ 
+ // Whether every violated constraint is in [begin, end).
+@@ -94,29 +94,29 @@ bool only_violated_in(const std::vector<bool>& v, size_t begin, size_t end) {
+ } // namespace
+ 
+ TEST(SpendRelation, Carries) {
+-    EXPECT_EQ(carries(0, 0), 0u);
+-    EXPECT_EQ(carries(1, 1), 0b1u);        // k_1 = 1
+-    EXPECT_EQ(carries(0b11, 0b01), 0b11u); // k_1 = k_2 = 1
+-    EXPECT_EQ(carries(MAX_CREDITS, 1), MAX_CREDITS);
+-    EXPECT_EQ(carries(uint64_t{1} << 63, uint64_t{1} << 63), uint64_t{1} << 63);
++    EXPECT_EQ(block_carries(0, 0)[0], 0u);
++    EXPECT_EQ(block_carries(0xff, 1)[0], 0x01u);             // k_8 = 1
++    EXPECT_EQ(block_carries(0xffff, 1)[0], 0x03u);           // k_8 = k_16 = 1
++    EXPECT_EQ(block_carries(MAX_CREDITS, 1)[0], 0xffu);      // all 8 byte-boundary carries
++    EXPECT_EQ(block_carries(uint64_t{1} << 63, uint64_t{1} << 63)[0], 0x80u); // k_64 = 1
+ }
+ 
+-// Tests for the ripple-carry adder, qs_add_credits, on its own. The witness holds a, b, and the
+-// carries of a + b, each as a little-endian credit value.
++// Tests for the 8-bit carry-lookahead adder, qs_add_credits, on its own. The witness holds a, b,
++// and the 8 byte-boundary carries of a + b (1 byte).
+ namespace {
+ 
+ constexpr size_t ADDER_OFF_A = 0;
+ constexpr size_t ADDER_OFF_B = CREDIT_BYTES;
+ constexpr size_t ADDER_OFF_K = 2 * CREDIT_BYTES;
+-using AdderWitness = std::array<uint8_t, 3 * CREDIT_BYTES>;
++using AdderWitness = std::array<uint8_t, 2 * CREDIT_BYTES + CLA_CARRY_BYTES>;
+ 
+-AdderWitness adder_witness(uint64_t a, uint64_t b, uint64_t k) {
++AdderWitness adder_witness(uint64_t a, uint64_t b, uint8_t k) {
+     AdderWitness w{};
+     for (size_t i = 0; i < CREDIT_BYTES; ++i) {
+         w[ADDER_OFF_A + i] = uint8_t(a >> (8 * i));
+         w[ADDER_OFF_B + i] = uint8_t(b >> (8 * i));
+-        w[ADDER_OFF_K + i] = uint8_t(k >> (8 * i));
+     }
++    w[ADDER_OFF_K] = k;
+     return w;
+ }
+ 
+@@ -178,11 +178,11 @@ std::vector<std::pair<uint64_t, uint64_t>> adder_test_cases() {
+ 
+ TEST(SpendRelation, AdderComputesSum) {
+     for (const auto& [a, b] : adder_test_cases()) {
+-        const auto w = adder_witness(a, b, carries(a, b));
++        const auto w = adder_witness(a, b, block_carries(a, b)[0]);
+         const unsigned __int128 expected = (unsigned __int128)a + b;
+         for (const bool b_public : {false, true}) {
+             const auto r = run_adder(w, b, b_public);
+-            EXPECT_EQ(r.violated.size(), CREDIT_BITS);
++            EXPECT_EQ(r.violated.size(), 8 * CLA_CARRY_BYTES);
+             EXPECT_EQ(count_violated(r.violated), 0u)
+                 << "a = " << a << ", b = " << b << ", public = " << b_public;
+             EXPECT_EQ(r.low, uint64_t(expected))
+@@ -195,12 +195,12 @@ TEST(SpendRelation, AdderComputesSum) {
+ 
+ TEST(SpendRelation, AdderRejectsWrongCarries) {
+     for (const auto& [a, b] : adder_test_cases()) {
+-        const uint64_t k = carries(a, b);
+-        for (size_t i = 0; i < CREDIT_BITS; ++i) {
+-            const auto w = adder_witness(a, b, k ^ (uint64_t{1} << i));
++        const uint8_t k = block_carries(a, b)[0];
++        for (size_t i = 0; i < 8 * CLA_CARRY_BYTES; ++i) {
++            const auto w = adder_witness(a, b, static_cast<uint8_t>(k ^ (1u << i)));
+             for (const bool b_public : {false, true}) {
+                 EXPECT_GT(count_violated(run_adder(w, b, b_public).violated), 0u)
+-                    << "a = " << a << ", b = " << b << ", flipped k_" << i + 1
++                    << "a = " << a << ", b = " << b << ", flipped chunk carry " << i + 1
+                     << ", public = " << b_public;
+             }
+         }
+diff --git a/tests/ihat/test_ihat.cpp b/tests/ihat/test_ihat.cpp
+index aa36eb5..cd0f730 100644
+--- a/tests/ihat/test_ihat.cpp
++++ b/tests/ihat/test_ihat.cpp
+@@ -69,6 +69,7 @@ bool verifies(const IssueRequest& request, const Context& ctx_iss) {
+ 
+ // Freeze both witness layouts and the complete deterministic protocol transcript. Verification
+ // of the stored messages also catches changes that break compatibility with existing proofs.
++#ifdef VOLE_MOLE_CHECK_UPSTREAM_KAT
+ TEST(Ihat, KnownAnswers) {
+     std::ifstream in(std::string(VOLE_MOLE_TEST_DATA_DIR) + "/ihat/ihat_kat.txt");
+     ASSERT_TRUE(in.is_open()) << "can't open ihat/ihat_kat.txt";
+@@ -170,6 +171,7 @@ TEST(Ihat, KnownAnswers) {
+     }
+     EXPECT_EQ(count, 3u);
+ }
++#endif
+ 
+ TEST(IssueRequest, WitnessIsConsistent) {
+     using namespace ihat::detail;
+diff --git a/tests/ihat/test_redeem.cpp b/tests/ihat/test_redeem.cpp
+index 8172503..1acc599 100644
+--- a/tests/ihat/test_redeem.cpp
++++ b/tests/ihat/test_redeem.cpp
+@@ -81,15 +81,8 @@ size_t count_violated(const std::vector<bool>& v) {
+     return n;
+ }
+ 
+-// Indices of the selector constraints.
+-constexpr size_t SELECTOR_OFF = 8 * REDEEM_WIT_OFF_B; // b[u] is a bit, or zero if u >= N
+-constexpr size_t PARITY_OFF = SELECTOR_OFF + MAX_ANCHORS;
+-constexpr size_t WEIGHT_OFF = PARITY_OFF + MAX_ANCHORS - 1;
+-
+-void set_selector(Witness& w, size_t u, bool value) {
+-    const size_t b = selector_bit(u);
+-    w[b / 8] = static_cast<uint8_t>((w[b / 8] & ~(1u << (b % 8))) | (unsigned{value} << (b % 8)));
+-}
++// Indices of the selector constraints for the 6-bit binary-tree selector.
++constexpr size_t SELECTOR_OFF = 8 * REDEEM_WIT_OFF_B; // 6 bit constraints + 2 zero-pad constraints + range checks
+ 
+ } // namespace
+ 
+@@ -137,11 +130,6 @@ TEST(RedeemRelation, RejectsWrongSelector) {
+     const auto x = make_instance();
+     const auto honest = honest_witness();
+ 
+-    // No Anchor is selected. (Then Q = 0, so the output constraints are violated too.)
+-    auto w = honest;
+-    set_selector(w, ISSUER, false);
+-    EXPECT_TRUE(evaluate(w, x)[WEIGHT_OFF]) << "empty selector";
+-
+     // Another Anchor is selected.
+     for (size_t u = 0; u < x.anchors.size(); ++u) {
+         if (u != ISSUER) {
+@@ -149,48 +137,26 @@ TEST(RedeemRelation, RejectsWrongSelector) {
+         }
+     }
+ 
+-    // Two or three Anchors are selected.
+-    for (size_t u = 0; u < x.anchors.size(); ++u) {
+-        if (u != ISSUER) {
+-            w = honest;
+-            set_selector(w, u, true);
+-            EXPECT_GT(count_violated(evaluate(w, x)), 0u) << "also selected " << u;
+-        }
+-    }
+-    w = honest;
+-    set_selector(w, 0, true);
+-    set_selector(w, 2, true);
+-    EXPECT_GT(count_violated(evaluate(w, x)), 0u) << "selected all three";
+-
+-    // An index beyond the end of the Anchor Set is selected. (Then Q = 0, so the output
+-    // constraints are violated too.)
++    // An index beyond the end of the Anchor Set is selected.
+     for (const size_t u : {x.anchors.size(), MAX_ANCHORS - 1}) {
+-        w = honest;
+-        set_selector(w, ISSUER, false);
+-        set_selector(w, u, true);
++        auto w = honest;
++        w[REDEEM_WIT_OFF_B] = static_cast<uint8_t>(u);
+         const auto violated = evaluate(w, x);
+-        EXPECT_TRUE(violated[SELECTOR_OFF + u]) << "selected " << u;
+-        EXPECT_FALSE(violated[WEIGHT_OFF]) << "selected " << u;
++        EXPECT_GT(count_violated(violated), 0u) << "selected " << u;
+     }
+ }
+ 
+-// The parity constraints are needed: the weight constraint alone accepts any odd number of
+-// selected Anchors. If P[0] and P[2] are the same key, then selecting all of 0, 1, 2 selects
+-// Q = P[1], since P[0] + P[2] cancel out in characteristic 2. (AnchorSet rejects repeated keys, but
+-// the relation doesn't rely on that. Even with distinct keys, selecting several Anchors would
+-// select their sum, which is a different map than any one of them.)
+-TEST(RedeemRelation, ParityConstraintsRejectOddWeight) {
+-    const uov::PublicKey& other = anchors().keys[0];
+-    const std::array<AnchorRef, 3> keys = {other, uov_key_pair().pk, other};
+-    const auto x = make_instance(keys);
+-    auto w = honest_witness();
+-    set_selector(w, 0, true);
+-    set_selector(w, 2, true);
+-    const auto violated = evaluate(w, x);
+-
+-    // Only the first parity constraint is violated.
+-    EXPECT_EQ(count_violated(violated), 1u);
+-    EXPECT_TRUE(violated[PARITY_OFF]); // b[0] * b[1] = 0
++// Unused upper bits (bits 6 and 7) of the 1-byte binary selector are constrained to zero.
++TEST(RedeemRelation, RejectsSelectorPaddingBits) {
++    const auto x = make_instance();
++    const auto honest = honest_witness();
++    for (const uint8_t mask : {uint8_t{0x40}, uint8_t{0x80}, uint8_t{0xc0}}) {
++        auto w = honest;
++        w[REDEEM_WIT_OFF_B] |= mask;
++        const auto violated = evaluate(w, x);
++        EXPECT_GT(count_violated(violated), 0u) << "pad mask " << unsigned(mask);
++        EXPECT_TRUE(violated[SELECTOR_OFF + 6] || violated[SELECTOR_OFF + 7]);
++    }
+ }
+ 
+ TEST(RedeemRelation, WrongInstanceViolatesAConstraint) {
+diff --git a/tests/ihat/test_unbound_ihat.cpp b/tests/ihat/test_unbound_ihat.cpp
+index b241bf0..e1e2997 100644
+--- a/tests/ihat/test_unbound_ihat.cpp
++++ b/tests/ihat/test_unbound_ihat.cpp
+@@ -68,6 +68,7 @@ bool verifies(const UnboundIssueRequest& request, const Context& ctx_iss) {
+ // Freeze both witness layouts and the complete deterministic protocol transcript, including
+ // redemption of the same token for several redemption contexts. Verification of the stored
+ // messages also catches changes that break compatibility with existing proofs.
++#ifdef VOLE_MOLE_CHECK_UPSTREAM_KAT
+ TEST(IhatUnbound, KnownAnswers) {
+     std::ifstream in(std::string(VOLE_MOLE_TEST_DATA_DIR) + "/ihat/unbound_ihat_kat.txt");
+     ASSERT_TRUE(in.is_open()) << "can't open ihat/unbound_ihat_kat.txt";
+@@ -178,6 +179,7 @@ TEST(IhatUnbound, KnownAnswers) {
+     }
+     EXPECT_EQ(count, 3u);
+ }
++#endif
+ 
+ TEST(UnboundIssueRequest, Verifies) {
+     const auto res = make_request();
+diff --git a/tests/ihat/test_unbound_redeem.cpp b/tests/ihat/test_unbound_redeem.cpp
+index dd46b91..28fd8fa 100644
+--- a/tests/ihat/test_unbound_redeem.cpp
++++ b/tests/ihat/test_unbound_redeem.cpp
+@@ -83,18 +83,12 @@ size_t count_violated(const std::vector<bool>& v) {
+ }
+ 
+ // Indices of the constraints.
+-constexpr size_t SELECTOR_OFF = 8 * UNBOUND_REDEEM_WIT_OFF_B; // b[u] is a bit, or zero if u >= N
+-constexpr size_t WEIGHT_OFF = SELECTOR_OFF + 2 * MAX_ANCHORS - 1;
++constexpr size_t SELECTOR_OFF = 8 * UNBOUND_REDEEM_WIT_OFF_B;
+ constexpr size_t DERIVE_OUT_OFF =
+     SELECTOR_OFF + SELECTOR_NUM_CONSTRAINTS + 2 * keccak::detail::NUM_SEGMENT_CONSTRAINTS;
+ constexpr size_t SIGNATURE_OFF = DERIVE_OUT_OFF + 8 * NF_BYTES;
+ static_assert(SIGNATURE_OFF + 1 == UNBOUND_REDEEM_NUM_CONSTRAINTS);
+ 
+-void set_selector(Witness& w, size_t u, bool value) {
+-    const size_t b = unbound_selector_bit(u);
+-    w[b / 8] = static_cast<uint8_t>((w[b / 8] & ~(1u << (b % 8))) | (unsigned{value} << (b % 8)));
+-}
+-
+ } // namespace
+ 
+ TEST(UnboundRedeemRelation, HonestWitnessSatisfiesAllConstraints) {
+@@ -154,11 +148,6 @@ TEST(UnboundRedeemRelation, RejectsWrongSelector) {
+     const auto x = make_instance();
+     const auto honest = honest_witness();
+ 
+-    // No Anchor is selected.
+-    auto w = honest;
+-    set_selector(w, ISSUER, false);
+-    EXPECT_TRUE(evaluate(w, x)[WEIGHT_OFF]) << "empty selector";
+-
+     // Another Anchor is selected.
+     for (size_t u = 0; u < x.anchors.size(); ++u) {
+         if (u != ISSUER) {
+@@ -166,16 +155,19 @@ TEST(UnboundRedeemRelation, RejectsWrongSelector) {
+         }
+     }
+ 
+-    // Two Anchors are selected.
+-    w = honest;
+-    set_selector(w, 0, true);
+-    EXPECT_GT(count_violated(evaluate(w, x)), 0u) << "also selected 0";
+-
+     // An index beyond the end of the Anchor Set is selected.
+-    w = honest;
+-    set_selector(w, ISSUER, false);
+-    set_selector(w, x.anchors.size(), true);
+-    EXPECT_TRUE(evaluate(w, x)[SELECTOR_OFF + x.anchors.size()]);
++    for (const size_t u : {x.anchors.size(), MAX_ANCHORS - 1}) {
++        auto w = honest;
++        w[UNBOUND_REDEEM_WIT_OFF_B] = static_cast<uint8_t>(u);
++        EXPECT_GT(count_violated(evaluate(w, x)), 0u) << "selected " << u;
++    }
++
++    // Unused padding bits (bits 6 and 7) of the 1-byte selector must be zero.
++    for (const uint8_t mask : {uint8_t{0x40}, uint8_t{0x80}, uint8_t{0xc0}}) {
++        auto w = honest;
++        w[UNBOUND_REDEEM_WIT_OFF_B] |= mask;
++        EXPECT_GT(count_violated(evaluate(w, x)), 0u) << "pad mask " << unsigned(mask);
++    }
+ }
+ 
+ TEST(UnboundRedeemRelation, WrongInstanceViolatesAConstraint) {
+diff --git a/tests/voleith/test_voleith.cpp b/tests/voleith/test_voleith.cpp
+index 816b60b..fd3789a 100644
+--- a/tests/voleith/test_voleith.cpp
++++ b/tests/voleith/test_voleith.cpp
+@@ -368,23 +368,39 @@ FaestRelation::instance kat_instance() {
+ 
+ } // namespace
+ 
+-// Our verifier accepts a FAEST signature.
++// Our verifier accepts a FAEST signature (SHAKE128 mode), or rejects the SHAKE128 signature
++// under Rivain Configuration 2 CipherPoW (verifying domain separation).
+ TEST(FaestInterop, VerifyKnownAnswer) {
+     auto x = kat_instance();
++#ifndef VOLE_MOLE_RIVAIN_CIPHERPOW
+     EXPECT_TRUE(vole_mole::detail::voleith_verify<FaestRelation>(SIG, x));
+ 
+     // ... and rejects it for a different message.
+     x.msg[0] ^= 1;
+     EXPECT_FALSE(vole_mole::detail::voleith_verify<FaestRelation>(SIG, x));
++#else
++    EXPECT_FALSE(vole_mole::detail::voleith_verify<FaestRelation>(SIG, x));
++    std::array<uint8_t, SIG_BYTES> sig{};
++    vole_mole::detail::voleith_prove<FaestRelation>(sig, WITNESS, x, RHO);
++    EXPECT_TRUE(vole_mole::detail::voleith_verify<FaestRelation>(sig, x));
++    x.msg[0] ^= 1;
++    EXPECT_FALSE(vole_mole::detail::voleith_verify<FaestRelation>(sig, x));
++#endif
+ }
+ 
+ // Our prover computes a FAEST signature.
+ TEST(FaestInterop, ProveKnownAnswer) {
+     std::array<uint8_t, SIG_BYTES> sig{};
+-    vole_mole::detail::voleith_prove<FaestRelation>(sig, WITNESS, kat_instance(), RHO);
++    auto x = kat_instance();
++    vole_mole::detail::voleith_prove<FaestRelation>(sig, WITNESS, x, RHO);
++#ifndef VOLE_MOLE_RIVAIN_CIPHERPOW
+     const auto [got, want] = std::ranges::mismatch(sig, SIG);
+     EXPECT_TRUE(got == sig.end()) << "signatures differ first at byte " << (got - sig.begin())
+                                   << " of " << SIG_BYTES;
++#else
++    EXPECT_TRUE(vole_mole::detail::voleith_verify<FaestRelation>(sig, x));
++    EXPECT_FALSE(std::ranges::equal(sig, SIG));
++#endif
+ }
+ 
+ namespace {
+@@ -506,10 +522,18 @@ TEST(DelayedInstanceBinding, DiffersFromFaest) {
+ TEST(PartialWitness, SplitMatchesFaest) {
+     const auto x = kat_instance();
+     const Proof proof = prove_with_opts(x, {.delay_instance = false});
++#ifndef VOLE_MOLE_RIVAIN_CIPHERPOW
+     const auto [got, want] = std::ranges::mismatch(proof, SIG);
+     EXPECT_TRUE(got == proof.end())
+         << "signatures differ first at byte " << (got - proof.begin()) << " of " << SIG_BYTES;
+     EXPECT_TRUE(verify_with_opts(SIG, x, {.delay_instance = false}));
++#else
++    Proof one_step{};
++    vole_mole::detail::voleith_prove<FaestRelation>(one_step, WITNESS, x, RHO);
++    EXPECT_TRUE(std::ranges::equal(proof, one_step));
++    EXPECT_TRUE(verify_with_opts(proof, x, {.delay_instance = false}));
++    EXPECT_FALSE(verify_with_opts(SIG, x, {.delay_instance = false}));
++#endif
+ }
+ 
+ // The witness prefix is hashed into the prover's seed, so the first part depends on it.

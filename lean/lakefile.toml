@@ -1,0 +1,6 @@
+name = "mole_analysis"
+version = "0.1.0"
+defaultTargets = ["MoleAnalysis"]
+
+[[lean_lib]]
+name = "MoleAnalysis"

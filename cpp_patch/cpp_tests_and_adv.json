@@ -1,0 +1,26 @@
+{
+  "upstream_suites": {
+    "baseline_upstream_kats": {
+      "binaries_passed": 15,
+      "cases_passed": 198
+    },
+    "patched_128f_shake": {
+      "binaries_passed": 15,
+      "cases_passed": 195
+    },
+    "patched_128f_rivain12": {
+      "binaries_passed": 15,
+      "cases_passed": 195
+    },
+    "patched_128s_rivain11": {
+      "binaries_passed": 15,
+      "cases_passed": 195
+    }
+  },
+  "adversarial_suites": {
+    "128f_shake": "CPP_ADVERSARIAL_PASS mode=em128f+shake act_proof=17081 ihat_proof=8632 unbound_proof=12304 act=5ok/19rej ihat=5ok/39rej unbound=5ok/23rej cipherpow=0dom/0h1bind wire_mut=361rej",
+    "128f_rivain12": "CPP_ADVERSARIAL_PASS mode=em128f+rivain_config2 act_proof=17081 ihat_proof=8632 unbound_proof=12304 act=5ok/19rej ihat=5ok/39rej unbound=5ok/23rej cipherpow=256dom/1000h1bind wire_mut=361rej",
+    "128s_shake": "CPP_ADVERSARIAL_PASS mode=em128s+shake act_proof=11859 ihat_proof=6392 unbound_proof=8768 act=5ok/19rej ihat=5ok/39rej unbound=5ok/23rej cipherpow=0dom/0h1bind wire_mut=265rej",
+    "128s_rivain11": "CPP_ADVERSARIAL_PASS mode=em128s+rivain_config2 act_proof=11859 ihat_proof=6392 unbound_proof=8768 act=5ok/19rej ihat=5ok/39rej unbound=5ok/23rej cipherpow=256dom/1000h1bind wire_mut=265rej"
+  }
+}

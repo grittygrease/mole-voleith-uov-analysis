@@ -1,0 +1,38 @@
+[package]
+name = "vole-mole-wasm-harness"
+version = "0.1.0"
+edition = "2024"
+
+[lib]
+crate-type = ["cdylib"]
+
+[features]
+default = ["patched"]
+patched = []
+upstream-base = []
+em128s = ["patched", "vole-mole/em128s"]
+em128mole10 = ["patched", "vole-mole/em128mole10"]
+em128mole9 = ["patched", "vole-mole/em128mole9"]
+cipherpow = ["patched", "vole-mole/cipherpow"]
+degree9-gadgets = ["patched", "vole-mole/degree9-gadgets"]
+keccak-1state-d32 = ["patched", "vole-mole/keccak-1state-d32"]
+rvoleith = ["patched", "vole-mole/rvoleith"]
+ov-ip-plus-2 = ["patched", "vole-mole/ov-ip-plus-2"]
+ov-ip-plus-4 = ["patched", "vole-mole/ov-ip-plus-4"]
+hardened-default = ["patched", "vole-mole/hardened-default"]
+mole-v2-fast = ["patched", "vole-mole/mole-v2-fast"]
+mole-v2-compact = ["patched", "vole-mole/mole-v2-compact"]
+mole-v2-ultra = ["patched", "vole-mole/mole-v2-ultra"]
+mole-v2-fast-rvoleith-exp = ["patched", "vole-mole/mole-v2-fast-rvoleith-exp"]
+mole-v2-compact-rvoleith-exp = ["patched", "vole-mole/mole-v2-compact-rvoleith-exp"]
+adversarial-prover = ["patched", "vole-mole/adversarial-prover"]
+
+[dependencies]
+vole-mole = { path = "../vole-mole-rs", default-features = false }
+rand_core = "0.10.1"
+
+[profile.release]
+lto = true
+codegen-units = 1
+opt-level = 3
+panic = "abort"

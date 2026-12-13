@@ -1,0 +1,181 @@
+{
+  "compiler": "rustc 1.99.0 (b940084d7 2026-09-28)",
+  "rustflags": "-D warnings",
+  "vole_mole_rs_upstream_commit": "21bf06705c68421987b7180bbfcd6e8ddb9d69bb",
+  "patch_sha256": "68eff869ac459ff9aeb7fb94ac71a563132f0d6d6a8d2016a60ad55f8c2c62a4",
+  "matrices_count": 13,
+  "total_passed": 964,
+  "total_failed": 0,
+  "total_warnings": 0,
+  "elapsed_wall_s": 504.03,
+  "matrices": [
+    {
+      "name": "default",
+      "flags": [],
+      "passed": 78,
+      "failed": 0,
+      "ignored": 1,
+      "warnings": 0,
+      "elapsed_s": 60.42,
+      "summary": "test result: ok. 78 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 3.52s"
+    },
+    {
+      "name": "gadgets_only",
+      "flags": [
+        "--features",
+        "degree9-gadgets"
+      ],
+      "passed": 76,
+      "failed": 0,
+      "ignored": 1,
+      "warnings": 0,
+      "elapsed_s": 26.57,
+      "summary": "test result: ok. 76 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 4.11s"
+    },
+    {
+      "name": "gadgets_cipherpow_ip",
+      "flags": [
+        "--features",
+        "cipherpow,degree9-gadgets"
+      ],
+      "passed": 76,
+      "failed": 0,
+      "ignored": 1,
+      "warnings": 0,
+      "elapsed_s": 26.65,
+      "summary": "test result: ok. 76 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 4.45s"
+    },
+    {
+      "name": "hardened_default",
+      "flags": [
+        "--features",
+        "hardened-default"
+      ],
+      "passed": 74,
+      "failed": 0,
+      "ignored": 1,
+      "warnings": 0,
+      "elapsed_s": 29.45,
+      "summary": "test result: ok. 74 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 5.24s"
+    },
+    {
+      "name": "hardened_em128s",
+      "flags": [
+        "--features",
+        "hardened-default,em128s"
+      ],
+      "passed": 74,
+      "failed": 0,
+      "ignored": 1,
+      "warnings": 0,
+      "elapsed_s": 35.93,
+      "summary": "test result: ok. 74 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 8.42s"
+    },
+    {
+      "name": "hardened_ip4",
+      "flags": [
+        "--features",
+        "cipherpow,degree9-gadgets,ov-ip-plus-4"
+      ],
+      "passed": 74,
+      "failed": 0,
+      "ignored": 1,
+      "warnings": 0,
+      "elapsed_s": 29.98,
+      "summary": "test result: ok. 74 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 4.39s"
+    },
+    {
+      "name": "mole_v2_fast",
+      "flags": [
+        "--features",
+        "mole-v2-fast"
+      ],
+      "passed": 73,
+      "failed": 0,
+      "ignored": 1,
+      "warnings": 0,
+      "elapsed_s": 30.83,
+      "summary": "test result: ok. 73 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 4.86s"
+    },
+    {
+      "name": "mole_v2_compact",
+      "flags": [
+        "--features",
+        "mole-v2-compact"
+      ],
+      "passed": 73,
+      "failed": 0,
+      "ignored": 1,
+      "warnings": 0,
+      "elapsed_s": 28.41,
+      "summary": "test result: ok. 73 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 6.56s"
+    },
+    {
+      "name": "mole_v2_mole10",
+      "flags": [
+        "--features",
+        "em128mole10,cipherpow,degree9-gadgets,keccak-1state-d32,ov-ip-plus-2"
+      ],
+      "passed": 73,
+      "failed": 0,
+      "ignored": 1,
+      "warnings": 0,
+      "elapsed_s": 30.32,
+      "summary": "test result: ok. 73 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 7.04s"
+    },
+    {
+      "name": "mole_v2_ultra",
+      "flags": [
+        "--features",
+        "mole-v2-ultra"
+      ],
+      "passed": 73,
+      "failed": 0,
+      "ignored": 1,
+      "warnings": 0,
+      "elapsed_s": 36.69,
+      "summary": "test result: ok. 73 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 14.45s"
+    },
+    {
+      "name": "mole_v2_fast_rvoleith_exp",
+      "flags": [
+        "--features",
+        "mole-v2-fast-rvoleith-exp"
+      ],
+      "passed": 73,
+      "failed": 0,
+      "ignored": 1,
+      "warnings": 0,
+      "elapsed_s": 29.51,
+      "summary": "test result: ok. 73 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 4.88s"
+    },
+    {
+      "name": "release_hardened_128f",
+      "flags": [
+        "--release",
+        "--features",
+        "hardened-default"
+      ],
+      "passed": 74,
+      "failed": 0,
+      "ignored": 1,
+      "warnings": 0,
+      "elapsed_s": 77.2,
+      "summary": "test result: ok. 74 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 5.31s"
+    },
+    {
+      "name": "release_mole_v2_fast",
+      "flags": [
+        "--release",
+        "--features",
+        "mole-v2-fast"
+      ],
+      "passed": 73,
+      "failed": 0,
+      "ignored": 1,
+      "warnings": 0,
+      "elapsed_s": 62.07,
+      "summary": "test result: ok. 73 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 8.41s"
+    }
+  ]
+}
